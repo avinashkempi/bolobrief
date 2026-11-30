@@ -1,0 +1,93 @@
+import express from 'express';
+import cors from 'cors';
+import { mkdirSync } from 'fs';
+import config from './utils/config.js';
+import { initDatabase, getDb, closeDatabase } from './db/schema.js';
+import { seedDemoData } from './db/seed.js';
+import { refreshServiceStatus, isDemoModeForced } from './services/ai-orchestrator.js';
+import { errorHandler } from './middleware/errorHandler.js';
+
+import projectsRouter from './routes/projects.js';
+import transcriptionRouter from './routes/transcription.js';
+import conversationsRouter from './routes/conversations.js';
+import scopeRouter from './routes/scope.js';
+import changesRouter from './routes/changes.js';
+import ttsRouter from './routes/tts.js';
+import settingsRouter from './routes/settings.js';
+
+export function createApp() {
+  const app = express();
+
+  mkdirSync(config.uploadDir, { recursive: true });
+  initDatabase();
+
+  app.use(cors());
+  app.use(express.json({ limit: '10mb' }));
+  app.use('/uploads', express.static(config.uploadDir));
+
+  // Health endpoint
+  app.get('/api/health', async (_req, res) => {
+    const services = await refreshServiceStatus(true);
+    res.json({
+      status: 'ok',
+      services: {
+        ollama: services.ollama,
+        stt: services.stt,
+        tts: services.tts,
+      },
+      demo_mode: isDemoModeForced() || !services.ollama,
+    });
+  });
+
+  // Delete all local project data (privacy requirement)
+  app.delete('/api/data', (_req, res, next) => {
+    try {
+      const db = getDb();
+      db.prepare('DELETE FROM projects').run();
+      res.json({ cleared: true });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // Mount routes
+  app.use('/api/projects', projectsRouter);
+  app.use('/api/projects/:projectId/conversations', conversationsRouter);
+  app.use('/api/projects/:projectId/scope', scopeRouter);
+  app.use('/api/projects/:projectId/changes', changesRouter);
+  app.use('/api', transcriptionRouter);
+  app.use('/api/tts', ttsRouter);
+  app.use('/api/settings', settingsRouter);
+
+  app.use(errorHandler);
+  return app;
+}
+
+// Start server only when executed directly
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const app = createApp();
+  const db = getDb();
+  const seedRes = seedDemoData(db);
+  if (seedRes.seeded) {
+    console.log(`[DB] Seeded initial demo project: ${seedRes.projectId}`);
+  }
+
+  const server = app.listen(config.port, async () => {
+    const status = await refreshServiceStatus(true);
+    const demoActive = isDemoModeForced() || !status.ollama;
+    console.log(`\n🚀 BoloBrief API running on http://localhost:${config.port}`);
+    console.log(`   Ollama (${config.ollama.model}): ${status.ollama ? '✓ connected' : '✗ offline (demo fallback)'}`);
+    console.log(`   SraVaani STT:         ${status.stt ? '✓ connected' : '✗ offline (demo/text fallback)'}`);
+    console.log(`   DhVaani TTS:          ${status.tts ? '✓ connected' : '✗ offline (text-only fallback)'}`);
+    console.log(`   Demo Mode:            ${demoActive ? 'ACTIVE' : 'OFF (Live AI)'}\n`);
+  });
+
+  const shutdown = () => {
+    server.close(() => {
+      closeDatabase();
+      process.exit(0);
+    });
+  };
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+}

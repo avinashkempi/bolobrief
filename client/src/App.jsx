@@ -1,0 +1,23 @@
+import { Routes, Route } from 'react-router-dom'
+import AppShell from './components/layout/AppShell.jsx'
+import Dashboard from './pages/Dashboard.jsx'
+import NewProject from './pages/NewProject.jsx'
+import ProjectView from './pages/ProjectView.jsx'
+import ScopeView from './pages/ScopeView.jsx'
+import ChangeRequest from './pages/ChangeRequest.jsx'
+import Settings from './pages/Settings.jsx'
+
+export default function App() {
+  return (
+    <AppShell>
+      <Routes>
+        <Route path="/" element={<Dashboard />} />
+        <Route path="/projects/new" element={<NewProject />} />
+        <Route path="/projects/:id" element={<ProjectView />} />
+        <Route path="/projects/:id/scope" element={<ScopeView />} />
+        <Route path="/projects/:id/changes/new" element={<ChangeRequest />} />
+        <Route path="/settings" element={<Settings />} />
+      </Routes>
+    </AppShell>
+  )
+}

@@ -1,0 +1,87 @@
+services:
+  # React frontend (dev server with proxy to backend)
+  client:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+    ports:
+      - "5173:5173"
+    environment:
+      - VITE_API_URL=http://backend:3001
+    depends_on:
+      - backend
+    volumes:
+      - ./client/src:/app/src
+    networks:
+      - bolobrief
+
+  # Express.js backend
+  backend:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    ports:
+      - "3001:3001"
+    environment:
+      - PORT=3001
+      - NODE_ENV=production
+      - DB_PATH=./data/bolobrief.db
+      - UPLOAD_DIR=./uploads
+      - OLLAMA_URL=http://host.docker.internal:11434
+      - OLLAMA_MODEL=qwen3.5:9b
+      - STT_URL=http://host.docker.internal:8001
+      - TTS_URL=http://tts:8002
+      - DEMO_MODE=auto
+    volumes:
+      - backend-data:/app/data
+      - backend-uploads:/app/uploads
+    networks:
+      - bolobrief
+
+  # SraVaani STT service (optional — starts in degraded mode without model)
+  stt:
+    build:
+      context: ./services/stt
+      dockerfile: Dockerfile
+    ports:
+      - "8001:8001"
+    environment:
+      - STT_PORT=8001
+      - DEVICE=cpu
+      - MODEL_PATH=ARTPARK-IISc/SraVaani-1.0
+    networks:
+      - bolobrief
+    profiles:
+      - with-models
+    deploy:
+      resources:
+        limits:
+          memory: 8G
+
+  # DhVaani TTS service (optional — starts in degraded mode without model)
+  tts:
+    build:
+      context: ./services/tts
+      dockerfile: Dockerfile
+    ports:
+      - "8002:8002"
+    environment:
+      - TTS_PORT=8002
+      - DEVICE=cpu
+      - MODEL_PATH=ARTPARK-IISc/DhVaani-0.5
+    networks:
+      - bolobrief
+    profiles:
+      - with-models
+    deploy:
+      resources:
+        limits:
+          memory: 8G
+
+volumes:
+  backend-data:
+  backend-uploads:
+
+networks:
+  bolobrief:
+    driver: bridge

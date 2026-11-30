@@ -1,0 +1,133 @@
+import { Router } from 'express';
+import { randomUUID } from 'crypto';
+import { getDb } from '../db/schema.js';
+import { validateBody, requireParam } from '../middleware/validate.js';
+
+const router = Router();
+
+// GET /api/projects — list all projects with latest scope status
+router.get('/', (_req, res, next) => {
+  try {
+    const db = getDb();
+    const projects = db.prepare(`
+      SELECT p.*,
+        (SELECT COUNT(*) FROM requirements r WHERE r.project_id = p.id) AS requirement_count,
+        (SELECT COUNT(*) FROM change_requests cr WHERE cr.project_id = p.id) AS change_count,
+        (SELECT status FROM scope_versions sv WHERE sv.project_id = p.id ORDER BY version DESC LIMIT 1) AS latest_scope_status,
+        (SELECT version FROM scope_versions sv WHERE sv.project_id = p.id ORDER BY version DESC LIMIT 1) AS latest_scope_version
+      FROM projects p
+      ORDER BY p.updated_at DESC
+    `).all();
+
+    res.json({ projects });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/projects — create new project
+router.post('/', validateBody({
+  name: { required: true, type: 'string' },
+  language: { type: 'string' },
+}), (req, res, next) => {
+  try {
+    const db = getDb();
+    const id = randomUUID();
+    const { name, description = '', language = 'en-IN' } = req.body;
+
+    db.prepare(`
+      INSERT INTO projects (id, name, description, language, status)
+      VALUES (?, ?, ?, ?, 'draft')
+    `).run(id, name.trim(), description, language);
+
+    const project = db.prepare('SELECT * FROM projects WHERE id = ?').get(id);
+    res.status(201).json({ project });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/projects/:id — get full project details
+router.get('/:id', requireParam('id'), (req, res, next) => {
+  try {
+    const db = getDb();
+    const project = db.prepare('SELECT * FROM projects WHERE id = ?').get(req.params.id);
+    if (!project) {
+      return res.status(404).json({ error: { message: 'Project not found', code: 'NOT_FOUND' } });
+    }
+
+    const conversations = db.prepare('SELECT * FROM conversations WHERE project_id = ? ORDER BY created_at ASC').all(project.id);
+    const messages = db.prepare(`
+      SELECT m.* FROM messages m
+      JOIN conversations c ON m.conversation_id = c.id
+      WHERE c.project_id = ?
+      ORDER BY m.created_at ASC
+    `).all(project.id);
+
+    const requirements = db.prepare('SELECT * FROM requirements WHERE project_id = ? ORDER BY created_at ASC').all(project.id);
+    const scope_versions = db.prepare('SELECT * FROM scope_versions WHERE project_id = ? ORDER BY version DESC').all(project.id)
+      .map((sv) => ({ ...sv, content: JSON.parse(sv.content) }));
+    const change_requests = db.prepare('SELECT * FROM change_requests WHERE project_id = ? ORDER BY created_at DESC').all(project.id)
+      .map((cr) => ({
+        ...cr,
+        analysis: JSON.parse(cr.analysis),
+        change_document: cr.change_document ? JSON.parse(cr.change_document) : null,
+      }));
+
+    res.json({
+      project,
+      conversations,
+      messages,
+      requirements,
+      scope_versions,
+      change_requests,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// PUT /api/projects/:id — update project
+router.put('/:id', requireParam('id'), (req, res, next) => {
+  try {
+    const db = getDb();
+    const existing = db.prepare('SELECT * FROM projects WHERE id = ?').get(req.params.id);
+    if (!existing) {
+      return res.status(404).json({ error: { message: 'Project not found', code: 'NOT_FOUND' } });
+    }
+
+    const name = req.body.name !== undefined ? String(req.body.name).trim() : existing.name;
+    const description = req.body.description !== undefined ? String(req.body.description) : existing.description;
+    const language = req.body.language !== undefined ? String(req.body.language) : existing.language;
+    const status = req.body.status !== undefined ? String(req.body.status) : existing.status;
+
+    db.prepare(`
+      UPDATE projects
+      SET name = ?, description = ?, language = ?, status = ?, updated_at = datetime('now')
+      WHERE id = ?
+    `).run(name, description, language, status, req.params.id);
+
+    const project = db.prepare('SELECT * FROM projects WHERE id = ?').get(req.params.id);
+    res.json({ project });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// DELETE /api/projects/:id — delete project and cascade
+router.delete('/:id', requireParam('id'), (req, res, next) => {
+  try {
+    const db = getDb();
+    const existing = db.prepare('SELECT id FROM projects WHERE id = ?').get(req.params.id);
+    if (!existing) {
+      return res.status(404).json({ error: { message: 'Project not found', code: 'NOT_FOUND' } });
+    }
+
+    db.prepare('DELETE FROM projects WHERE id = ?').run(req.params.id);
+    res.json({ deleted: true, id: req.params.id });
+  } catch (err) {
+    next(err);
+  }
+});
+
+export default router;

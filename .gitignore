@@ -1,0 +1,53 @@
+# Dependencies
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Data
+server/data/
+server/uploads/
+*.db
+*.sqlite
+
+# Build
+client/dist/
+*.tgz
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Model weights — never commit
+*.safetensors
+*.bin
+*.ckpt
+*.pt
+*.pth
+models/
+
+# Audio recordings
+*.wav
+*.webm
+*.mp3
+*.ogg
+!services/tts/reference/.gitkeep
+
+# Logs
+*.log
+logs/
+
+# HuggingFace
+.cache/

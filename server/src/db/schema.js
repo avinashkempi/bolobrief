@@ -1,0 +1,128 @@
+import { DatabaseSync } from 'node:sqlite';
+import { mkdirSync } from 'fs';
+import { dirname } from 'path';
+import config from '../utils/config.js';
+
+let db;
+
+/**
+ * Initialise the SQLite database and create tables if they don't exist.
+ * Returns the DatabaseSync instance.
+ */
+export function initDatabase() {
+  if (db) return db;
+
+  // Ensure data directory exists
+  mkdirSync(dirname(config.dbPath), { recursive: true });
+
+  db = new DatabaseSync(config.dbPath);
+
+  // Performance pragmas
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS projects (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      description TEXT,
+      language TEXT DEFAULT 'en-IN',
+      status TEXT DEFAULT 'draft' CHECK(status IN ('draft','clarifying','scoped','approved','changed')),
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS conversations (
+      id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+      type TEXT NOT NULL CHECK(type IN ('initial','clarification','change_request')),
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS messages (
+      id TEXT PRIMARY KEY,
+      conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+      role TEXT NOT NULL CHECK(role IN ('user','assistant','system')),
+      content TEXT NOT NULL,
+      audio_url TEXT,
+      language TEXT,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS requirements (
+      id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+      category TEXT NOT NULL,
+      description TEXT NOT NULL,
+      priority TEXT DEFAULT 'medium',
+      status TEXT DEFAULT 'identified',
+      source_message_id TEXT REFERENCES messages(id),
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS scope_versions (
+      id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+      version INTEGER NOT NULL,
+      content TEXT NOT NULL,
+      status TEXT DEFAULT 'draft' CHECK(status IN ('draft','approved','superseded')),
+      approved_at TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      UNIQUE(project_id, version)
+    );
+
+    CREATE TABLE IF NOT EXISTS change_requests (
+      id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+      scope_version_id TEXT NOT NULL REFERENCES scope_versions(id),
+      original_text TEXT NOT NULL,
+      analysis TEXT NOT NULL,
+      change_document TEXT,
+      status TEXT DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')),
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS user_preferences (
+      id TEXT PRIMARY KEY DEFAULT 'default',
+      language TEXT DEFAULT 'en-IN',
+      tts_provider TEXT DEFAULT 'dhvaani',
+      voice_reference_path TEXT,
+      voice_consent INTEGER DEFAULT 0,
+      demo_mode INTEGER DEFAULT 0,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+  `);
+
+  // Ensure voice_reference_text column exists for custom DhVaani voice cloning
+  try {
+    db.exec('ALTER TABLE user_preferences ADD COLUMN voice_reference_text TEXT');
+  } catch {
+    // Column already exists
+  }
+
+  // Seed default user preferences row if missing
+  const existing = db.prepare('SELECT id FROM user_preferences WHERE id = ?').get('default');
+  if (!existing) {
+    db.prepare('INSERT INTO user_preferences (id) VALUES (?)').run('default');
+  }
+
+  return db;
+}
+
+/**
+ * Get the existing database instance. Throws if not initialised.
+ */
+export function getDb() {
+  if (!db) throw new Error('Database not initialised — call initDatabase() first');
+  return db;
+}
+
+/**
+ * Close the database gracefully.
+ */
+export function closeDatabase() {
+  if (db) {
+    db.close();
+    db = undefined;
+  }
+}
