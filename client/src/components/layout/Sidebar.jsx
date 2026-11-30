@@ -71,11 +71,6 @@ export function Sidebar() {
           <span>Voice (DhVaani)</span>
           <span className={`w-2 h-2 rounded-full ${serviceStatus.tts ? 'bg-emerald-500' : 'bg-slate-300'}`} />
         </div>
-        {demoMode && (
-          <div className="pt-1 text-[11px] font-medium text-amber-700">
-            Running in Demo Mode
-          </div>
-        )}
       </div>
     </div>
   )

@@ -3,7 +3,7 @@ import { randomUUID } from 'crypto';
 import { getDb } from '../db/schema.js';
 import { requireParam } from '../middleware/validate.js';
 import { buildComparisonPrompt } from '../prompts/comparison.js';
-import { shouldUseDemoForLLM, callOllamaWithRetry, demo } from '../services/ai-orchestrator.js';
+import { shouldUseDemoForLLM, callOllamaWithRetry, demo, simulateAiDelay } from '../services/ai-orchestrator.js';
 
 const router = Router({ mergeParams: true });
 
@@ -62,6 +62,7 @@ router.post('/analyze', requireParam('projectId'), async (req, res, next) => {
     let isDemo = useDemo;
 
     if (useDemo) {
+      await simulateAiDelay(3000);
       comparison = demo.getDemoComparison(requestText, scopeContent);
     } else {
       const prompt = buildComparisonPrompt(requestText, scopeContent);

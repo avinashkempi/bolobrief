@@ -115,6 +115,11 @@ export default function ProjectView() {
       </div>
 
       {/* Tabs */}
+      {generatingScope && (
+        <Card>
+          <LoadingSpinner label="Generating structured Project Scope Agreement..." />
+        </Card>
+      )}
       <div className="border-b border-slate-200 flex gap-6 overflow-x-auto">
         {tabs.map((tab) => {
           const Icon = tab.icon

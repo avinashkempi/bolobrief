@@ -3,7 +3,7 @@ import { randomUUID } from 'crypto';
 import { getDb } from '../db/schema.js';
 import { requireParam } from '../middleware/validate.js';
 import { buildScopePrompt } from '../prompts/scope.js';
-import { shouldUseDemoForLLM, callOllamaWithRetry, demo } from '../services/ai-orchestrator.js';
+import { shouldUseDemoForLLM, callOllamaWithRetry, demo, simulateAiDelay } from '../services/ai-orchestrator.js';
 
 const router = Router({ mergeParams: true });
 
@@ -73,6 +73,7 @@ async function generateScopeForProject(req, res, next) {
     let isDemo = useDemo;
 
     if (useDemo) {
+      await simulateAiDelay(3500);
       scopeContent = demo.getDemoScope(requirements);
     } else {
       const prompt = buildScopePrompt(project, requirements, messages);

@@ -67,9 +67,11 @@ export function createApp() {
 if (import.meta.url === `file://${process.argv[1]}`) {
   const app = createApp();
   const db = getDb();
-  const seedRes = seedDemoData(db);
-  if (seedRes.seeded) {
-    console.log(`[DB] Seeded initial demo project: ${seedRes.projectId}`);
+  if (process.env.SEED_DEMO === 'true') {
+    const seedRes = seedDemoData(db);
+    if (seedRes.seeded) {
+      console.log(`[DB] Seeded initial project: ${seedRes.projectId}`);
+    }
   }
 
   const server = app.listen(config.port, async () => {

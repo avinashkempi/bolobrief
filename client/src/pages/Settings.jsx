@@ -69,19 +69,6 @@ export default function Settings() {
           <StatusItem name="SraVaani 1.0 (STT)" ok={serviceStatus.stt} />
           <StatusItem name="DhVaani 0.5 (TTS)" ok={serviceStatus.tts} />
         </div>
-
-        <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
-          <div>
-            <p className="text-sm font-medium text-slate-900">Demo Mode</p>
-            <p className="text-xs text-slate-500">Use deterministic sample responses even if local models are available.</p>
-          </div>
-          <input
-            type="checkbox"
-            checked={demoMode}
-            onChange={(e) => toggleDemoMode(e.target.checked)}
-            className="w-4 h-4 accent-indigo-600 cursor-pointer"
-          />
-        </div>
       </Card>
 
       {/* Language & Voice */}

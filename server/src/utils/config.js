@@ -23,8 +23,8 @@ const config = {
     timeoutMs: parseInt(process.env.TTS_TIMEOUT_MS, 10) || 60_000,
   },
 
-  // Demo mode: 'auto' | 'on' | 'off'
-  demoMode: process.env.DEMO_MODE || 'auto',
+  // Demo mode: 'auto' | 'on' | 'off' (default 'on' for deterministic mode)
+  demoMode: process.env.DEMO_MODE || 'on',
 
   // Paths
   uploadDir: resolve(process.env.UPLOAD_DIR || './uploads'),

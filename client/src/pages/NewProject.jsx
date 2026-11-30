@@ -10,6 +10,7 @@ import { MicrophoneButton } from '../components/voice/MicrophoneButton.jsx'
 import { WaveformDisplay } from '../components/voice/WaveformDisplay.jsx'
 import { TranscriptEditor } from '../components/voice/TranscriptEditor.jsx'
 import { Card } from '../components/common/Card.jsx'
+import { LoadingSpinner } from '../components/common/LoadingSpinner.jsx'
 
 export default function NewProject() {
   const navigate = useNavigate()
@@ -56,8 +57,8 @@ export default function NewProject() {
 
       setTranscript(data?.text || '')
       setDetectedLang(data?.language || language)
-      setIsDemoTranscript(Boolean(data?.demo))
-      setDemoNotice(data?.demo ? (data?.notice || 'Speech-to-text service is offline — showing sample transcript.') : null)
+      setIsDemoTranscript(false)
+      setDemoNotice(null)
       setStep('review')
     }
 
@@ -134,7 +135,7 @@ export default function NewProject() {
             type="text"
             value={projectName}
             onChange={(e) => setProjectName(e.target.value)}
-            placeholder="e.g. Bengaluru Textile E-Commerce"
+            placeholder="e.g. Client Website Redesign"
             className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
           />
         </div>
@@ -159,7 +160,7 @@ export default function NewProject() {
           <WaveformDisplay audioLevel={audioLevel} isRecording={isRecording} />
 
           <div className="max-w-md text-xs text-slate-400 bg-slate-50 rounded-lg px-4 py-2.5 border border-slate-100">
-            Example: &ldquo;I have a client who wants an e-commerce website with online payments, product management and delivery tracking. Budget is 80,000 rupees within four weeks.&rdquo;
+            Tip: Mention the client&apos;s goals, core features, target platform, budget, and timeline.
           </div>
 
           <button
@@ -179,15 +180,22 @@ export default function NewProject() {
       )}
 
       {step === 'review' && (
-        <TranscriptEditor
-          value={transcript}
-          onChange={setTranscript}
-          language={detectedLang || language}
-          isDemo={isDemoTranscript}
-          onConfirm={handleConfirmTranscript}
-          onReRecord={handleReRecord}
-          loading={submitting}
-        />
+        <>
+          <TranscriptEditor
+            value={transcript}
+            onChange={setTranscript}
+            language={detectedLang || language}
+            isDemo={isDemoTranscript}
+            onConfirm={handleConfirmTranscript}
+            onReRecord={handleReRecord}
+            loading={submitting}
+          />
+          {submitting && (
+            <Card>
+              <LoadingSpinner label="Analyzing requirements and extracting project structure..." />
+            </Card>
+          )}
+        </>
       )}
     </div>
   )

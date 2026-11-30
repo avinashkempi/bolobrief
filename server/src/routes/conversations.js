@@ -4,7 +4,7 @@ import { getDb } from '../db/schema.js';
 import { requireParam } from '../middleware/validate.js';
 import { buildExtractionPrompt } from '../prompts/extraction.js';
 import { buildClarificationPrompt } from '../prompts/clarification.js';
-import { shouldUseDemoForLLM, callOllamaWithRetry, demo } from '../services/ai-orchestrator.js';
+import { shouldUseDemoForLLM, callOllamaWithRetry, demo, simulateAiDelay } from '../services/ai-orchestrator.js';
 
 const router = Router({ mergeParams: true });
 
@@ -82,6 +82,7 @@ router.post('/', requireParam('projectId'), async (req, res, next) => {
       // Stage A -> B: Initial requirement extraction
       let extraction;
       if (useDemo) {
+        await simulateAiDelay(2800);
         extraction = demo.getDemoExtraction(text);
       } else {
         const prompt = buildExtractionPrompt(text, language);
@@ -135,6 +136,7 @@ router.post('/', requireParam('projectId'), async (req, res, next) => {
       let clarification;
 
       if (useDemo) {
+        await simulateAiDelay(2800);
         clarification = demo.getDemoFollowUp(history);
       } else {
         const prompt = buildClarificationPrompt(history, existingReqs, language);

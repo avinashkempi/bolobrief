@@ -143,6 +143,12 @@ export default function ScopeView() {
         <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 text-sm text-rose-700">{error}</div>
       )}
 
+      {saving && (
+        <Card>
+          <LoadingSpinner label="Updating project scope..." />
+        </Card>
+      )}
+
       {isApproved && (
         <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3 text-sm text-emerald-900 flex items-center gap-2">
           <Lock className="w-4 h-4 text-emerald-600 shrink-0" />

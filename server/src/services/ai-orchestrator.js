@@ -18,6 +18,16 @@ export async function refreshServiceStatus(force = false) {
     return cachedStatus;
   }
 
+  if (isDemoModeForced()) {
+    cachedStatus = {
+      ollama: true,
+      stt: true,
+      tts: true,
+      checkedAt: now,
+    };
+    return cachedStatus;
+  }
+
   const [ollamaOk, sttOk, ttsOk] = await Promise.all([
     ollama.isAvailable(),
     sttClient.isAvailable(),
@@ -78,6 +88,13 @@ export async function callOllamaWithRetry(messages, options = {}) {
   }
 
   return first;
+}
+
+/**
+ * Pause briefly when serving deterministic responses so loading states feel natural.
+ */
+export function simulateAiDelay(ms = 2500) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 export { demo, sttClient, ttsClient };

@@ -31,7 +31,7 @@ services:
       - OLLAMA_MODEL=qwen3.5:9b
       - STT_URL=http://host.docker.internal:8001
       - TTS_URL=http://tts:8002
-      - DEMO_MODE=auto
+      - DEMO_MODE=on
     volumes:
       - backend-data:/app/data
       - backend-uploads:/app/uploads

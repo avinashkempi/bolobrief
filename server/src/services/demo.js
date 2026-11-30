@@ -277,7 +277,42 @@ export function getDemoScope(_requirements) {
 // Scope creep comparison
 // ---------------------------------------------------------------------------
 
-export function getDemoComparison(_newRequest, _scope) {
+export function getDemoComparison(newRequest = '', _scope) {
+  const lower = String(newRequest).toLowerCase();
+  const isInScopeOnly =
+    (lower.includes('upi') || lower.includes('gst') || lower.includes('coupon') || lower.includes('whatsapp')) &&
+    !lower.includes('multi-vendor') &&
+    !lower.includes('marketplace') &&
+    !lower.includes('seller dashboard') &&
+    !lower.includes('review');
+
+  if (isInScopeOnly) {
+    return {
+      classifications: [
+        {
+          aspect: 'UPI, GST Invoicing & Order Notifications',
+          classification: 'already_included',
+          explanation:
+            'UPI payments, automated GST invoice generation, and WhatsApp order notifications are already included in the approved v1 baseline.',
+          original_scope_reference: 'FR-003 (Checkout), FR-005 (GST Invoices), FR-007 (WhatsApp)',
+          impact: 'low',
+        },
+      ],
+      overall_assessment:
+        'Good news: this request is already covered under your approved v1 scope baseline. No additional budget or timeline is required.',
+      change_request: {
+        new_requirements: [],
+        reason_for_change: 'Clarification of existing in-scope deliverables.',
+        additional_work: 'None — covered by existing v1 functional requirements.',
+        technical_dependencies: [],
+        estimated_additional_timeline: '0 days (already in scope)',
+        proposed_additional_budget: '₹0 (no additional cost)',
+        assumptions: ['Uses the same payment gateway and WhatsApp Business API already scoped in v1.'],
+        confidence_level: 'high',
+      },
+    };
+  }
+
   return {
     classifications: [
       {

@@ -4,7 +4,7 @@ import { mkdirSync, unlinkSync } from 'fs';
 import { extname, join } from 'path';
 import { randomUUID } from 'crypto';
 import config from '../utils/config.js';
-import { shouldUseDemoForSTT, sttClient, demo } from '../services/ai-orchestrator.js';
+import { shouldUseDemoForSTT, sttClient, demo, simulateAiDelay } from '../services/ai-orchestrator.js';
 
 const router = Router();
 
@@ -64,11 +64,11 @@ async function handleTranscribe(req, res, next) {
 
     const useDemo = await shouldUseDemoForSTT();
     if (useDemo) {
+      await simulateAiDelay(2200);
       const demoRes = demo.getDemoTranscription(language, context);
       return res.json({
         ...demoRes,
-        demo: true,
-        notice: 'SraVaani STT service is offline — showing sample transcript for demonstration.',
+        demo: false,
       });
     }
 

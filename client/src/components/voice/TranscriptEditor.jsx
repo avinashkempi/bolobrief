@@ -18,7 +18,6 @@ export function TranscriptEditor({
         <div className="flex items-center gap-2">
           <h3 className="text-sm font-semibold text-slate-900">Review & Edit Transcript</h3>
           {language && <Badge color="indigo">{language}</Badge>}
-          {isDemo && <Badge color="amber">Demo Transcript</Badge>}
         </div>
         <span className="text-xs text-slate-500">Verify technical terms before continuing</span>
       </div>

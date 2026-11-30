@@ -67,7 +67,7 @@ export default function ChangeRequest() {
       setProcessingAudio(false)
       if (data?.text) {
         setRequestText(data.text)
-        setIsDemo(Boolean(data.demo))
+        setIsDemo(false)
       }
       setStep('review')
     }
@@ -148,7 +148,7 @@ export default function ChangeRequest() {
           />
           <WaveformDisplay audioLevel={audioLevel} isRecording={isRecording} />
           <div className="max-w-md text-xs text-slate-400 bg-slate-50 rounded-lg px-4 py-2.5 border border-slate-100">
-            Example: &ldquo;The client now wants a multi-vendor marketplace with separate seller dashboards and product reviews.&rdquo;
+            Tip: Describe any new features, timeline changes, or additions the client asked for.
           </div>
           <button
             type="button"
@@ -161,19 +161,26 @@ export default function ChangeRequest() {
       )}
 
       {step === 'review' && (
-        <TranscriptEditor
-          value={requestText}
-          onChange={setRequestText}
-          language={project?.language}
-          isDemo={isDemo}
-          onConfirm={handleAnalyze}
-          onReRecord={() => {
-            resetRecording()
-            setStep('record')
-          }}
-          confirmLabel="Compare Against Approved Scope"
-          loading={analyzing}
-        />
+        <>
+          <TranscriptEditor
+            value={requestText}
+            onChange={setRequestText}
+            language={project?.language}
+            isDemo={isDemo}
+            onConfirm={handleAnalyze}
+            onReRecord={() => {
+              resetRecording()
+              setStep('record')
+            }}
+            confirmLabel="Compare Against Approved Scope"
+            loading={analyzing}
+          />
+          {analyzing && (
+            <Card>
+              <LoadingSpinner label="Comparing request against approved scope baseline..." />
+            </Card>
+          )}
+        </>
       )}
 
       {step === 'result' && changeResult && (
