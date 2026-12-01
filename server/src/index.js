@@ -5,6 +5,8 @@ import config from './utils/config.js';
 import { initDatabase, getDb, closeDatabase } from './db/schema.js';
 import { seedDemoData } from './db/seed.js';
 import { refreshServiceStatus, isDemoModeForced } from './services/ai-orchestrator.js';
+import { getActiveProviderInfo } from './services/llm.js';
+import { getActiveSttInfo } from './services/stt-client.js';
 import { errorHandler } from './middleware/errorHandler.js';
 
 import projectsRouter from './routes/projects.js';
@@ -77,10 +79,14 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const server = app.listen(config.port, async () => {
     const status = await refreshServiceStatus(true);
     const demoActive = isDemoModeForced() || !status.ollama;
+    const { provider, model } = getActiveProviderInfo();
+    const providerLabel = provider === 'groq' ? 'Groq' : 'Ollama';
+    const sttInfo = getActiveSttInfo();
+    const sttLabel = sttInfo.provider === 'groq' ? `Groq STT (${sttInfo.model})` : 'SraVaani STT';
     console.log(`\n🚀 BoloBrief API running on http://localhost:${config.port}`);
-    console.log(`   Ollama (${config.ollama.model}): ${status.ollama ? '✓ connected' : '✗ offline (demo fallback)'}`);
-    console.log(`   SraVaani STT:         ${status.stt ? '✓ connected' : '✗ offline (demo/text fallback)'}`);
-    console.log(`   DhVaani TTS:          ${status.tts ? '✓ connected' : '✗ offline (text-only fallback)'}`);
+    console.log(`   ${providerLabel} (${model}): ${status.ollama ? '✓ connected' : '✗ offline (demo fallback)'}`);
+    console.log(`   ${sttLabel}: ${status.stt ? '✓ connected' : '✗ offline (demo/text fallback)'}`);
+    console.log(`   DhVaani TTS:          ${status.tts ? '✓ connected' : '✗ offline (browser fallback)'}`);
     console.log(`   Demo Mode:            ${demoActive ? 'ACTIVE' : 'OFF (Live AI)'}\n`);
   });
 

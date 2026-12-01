@@ -1,6 +1,6 @@
 import config from '../utils/config.js';
 import { getDb } from '../db/schema.js';
-import * as ollama from './ollama.js';
+import * as llm from './llm.js';
 import * as sttClient from './stt-client.js';
 import * as ttsClient from './tts-client.js';
 import * as demo from './demo.js';
@@ -28,14 +28,14 @@ export async function refreshServiceStatus(force = false) {
     return cachedStatus;
   }
 
-  const [ollamaOk, sttOk, ttsOk] = await Promise.all([
-    ollama.isAvailable(),
+  const [llmOk, sttOk, ttsOk] = await Promise.all([
+    llm.isAvailable(),
     sttClient.isAvailable(),
     ttsClient.isAvailable(),
   ]);
 
   cachedStatus = {
-    ollama: ollamaOk,
+    ollama: llmOk,
     stt: sttOk,
     tts: ttsOk,
     checkedAt: now,
@@ -68,14 +68,14 @@ export async function shouldUseDemoForSTT() {
 }
 
 /**
- * Call Ollama chatJSON with 1 automatic correction retry if invalid JSON is returned.
+ * Call LLM chatJSON with 1 automatic correction retry if invalid JSON is returned.
  */
-export async function callOllamaWithRetry(messages, options = {}) {
-  const first = await ollama.chatJSON(messages, options);
+export async function callLLMWithRetry(messages, options = {}) {
+  const first = await llm.chatJSON(messages, options);
   if (first.success) return first;
 
-  // Retry once if the model returned invalid JSON or only thinking
-  if (first.raw || (first.error && first.error.includes('JSON')) || (first.error && first.error.includes('thinking'))) {
+  // Retry once if the model returned invalid JSON or empty content
+  if (first.raw || (first.error && (first.error.includes('JSON') || first.error.includes('empty')))) {
     const retryMessages = [
       ...messages,
       ...(first.raw ? [{ role: 'assistant', content: first.raw }] : []),
@@ -84,11 +84,13 @@ export async function callOllamaWithRetry(messages, options = {}) {
         content: 'Your previous response was not valid JSON. Output ONLY a single valid JSON object matching the schema, with no extra text or markdown.',
       },
     ];
-    return ollama.chatJSON(retryMessages, options);
+    return llm.chatJSON(retryMessages, options);
   }
 
   return first;
 }
+
+export { callLLMWithRetry as callOllamaWithRetry };
 
 /**
  * Pause briefly when serving deterministic responses so loading states feel natural.

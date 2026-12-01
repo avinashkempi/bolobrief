@@ -1,8 +1,36 @@
-import 'dotenv/config';
-import { join, resolve } from 'path';
+import dotenv from 'dotenv';
+import { existsSync } from 'fs';
+import { dirname, resolve } from 'path';
+import { fileURLToPath } from 'url';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const rootEnvPath = resolve(__dirname, '../../../.env');
+const serverEnvPath = resolve(__dirname, '../../.env');
+
+if (existsSync(serverEnvPath)) {
+  dotenv.config({ path: serverEnvPath });
+} else if (existsSync(rootEnvPath)) {
+  dotenv.config({ path: rootEnvPath });
+} else {
+  dotenv.config();
+}
 
 const config = {
   port: parseInt(process.env.PORT, 10) || 3001,
+
+  // LLM Provider ('local' | 'groq')
+  llm: {
+    provider: (process.env.LLM_PROVIDER || 'local').toLowerCase(),
+  },
+
+  // Groq LLM & STT
+  groq: {
+    apiKey: process.env.GROQ_API_KEY || '',
+    url: process.env.GROQ_URL || 'https://api.groq.com/openai/v1',
+    model: process.env.GROQ_MODEL || 'llama-3.3-70b-versatile',
+    sttModel: process.env.GROQ_STT_MODEL || 'whisper-large-v3-turbo',
+    timeoutMs: parseInt(process.env.GROQ_TIMEOUT_MS, 10) || 60_000,
+  },
 
   // Ollama LLM
   ollama: {
@@ -11,8 +39,9 @@ const config = {
     timeoutMs: parseInt(process.env.OLLAMA_TIMEOUT_MS, 10) || 120_000,
   },
 
-  // SraVaani STT
+  // Speech-to-Text ('local' SraVaani | 'groq' Whisper)
   stt: {
+    provider: (process.env.STT_PROVIDER || process.env.LLM_PROVIDER || 'local').toLowerCase(),
     url: process.env.STT_URL || 'http://localhost:8001',
     timeoutMs: parseInt(process.env.STT_TIMEOUT_MS, 10) || 60_000,
   },

@@ -65,8 +65,8 @@ export default function Settings() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
-          <StatusItem name="Qwen3.5 9B (Ollama)" ok={serviceStatus.ollama} />
-          <StatusItem name="SraVaani 1.0 (STT)" ok={serviceStatus.stt} />
+          <StatusItem name="LLM Engine (Groq / Ollama)" ok={serviceStatus.ollama} />
+          <StatusItem name="Speech-to-Text (Groq / SraVaani)" ok={serviceStatus.stt} />
           <StatusItem name="DhVaani 0.5 (TTS)" ok={serviceStatus.tts} />
         </div>
       </Card>
@@ -93,6 +93,7 @@ export default function Settings() {
             onChange={(e) => setTtsProvider(e.target.value)}
             className="bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-sm text-slate-700"
           >
+            <option value="browser">Browser Default (Web Speech)</option>
             <option value="dhvaani">DhVaani 0.5 (Indian Languages)</option>
             <option value="phonon">Phonon (English)</option>
             <option value="none">Text Only (Disabled)</option>

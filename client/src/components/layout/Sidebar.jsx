@@ -60,15 +60,15 @@ export function Sidebar() {
 
       <div className="p-4 border-t border-slate-100 space-y-2 text-xs text-slate-500">
         <div className="flex items-center justify-between">
-          <span>AI Engine (Qwen)</span>
+          <span>AI Engine (LLM)</span>
           <span className={`w-2 h-2 rounded-full ${serviceStatus.ollama ? 'bg-emerald-500' : 'bg-amber-400'}`} />
         </div>
         <div className="flex items-center justify-between">
-          <span>Speech (SraVaani)</span>
+          <span>Speech (STT)</span>
           <span className={`w-2 h-2 rounded-full ${serviceStatus.stt ? 'bg-emerald-500' : 'bg-slate-300'}`} />
         </div>
         <div className="flex items-center justify-between">
-          <span>Voice (DhVaani)</span>
+          <span>Voice (TTS)</span>
           <span className={`w-2 h-2 rounded-full ${serviceStatus.tts ? 'bg-emerald-500' : 'bg-slate-300'}`} />
         </div>
       </div>

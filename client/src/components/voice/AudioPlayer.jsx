@@ -13,8 +13,29 @@ export function AudioPlayer({ text, language = 'en-IN' }) {
 
   if (ttsProvider === 'none') return null
 
+  const playBrowserSpeech = () => {
+    if (!('speechSynthesis' in window)) {
+      setError('Browser TTS unsupported')
+      return false
+    }
+    window.speechSynthesis.cancel()
+    const utter = new SpeechSynthesisUtterance(text)
+    utter.lang = language === 'auto' ? 'en-IN' : language
+    utter.onstart = () => setPlaying(true)
+    utter.onend = () => setPlaying(false)
+    utter.onerror = () => setPlaying(false)
+    window.speechSynthesis.speak(utter)
+    return true
+  }
+
   const handlePlay = async () => {
     setError(null)
+
+    if (ttsProvider === 'browser') {
+      playBrowserSpeech()
+      return
+    }
+
     if (audioUrl && audioRef.current) {
       audioRef.current.currentTime = 0
       audioRef.current.play()
@@ -28,16 +49,9 @@ export function AudioPlayer({ text, language = 'en-IN' }) {
 
     if (err || !(data instanceof Blob)) {
       // Fallback to browser SpeechSynthesis if DhVaani is offline
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel()
-        const utter = new SpeechSynthesisUtterance(text)
-        utter.lang = language === 'auto' ? 'en-IN' : language
-        utter.onstart = () => setPlaying(true)
-        utter.onend = () => setPlaying(false)
-        window.speechSynthesis.speak(utter)
-        return
+      if (!playBrowserSpeech()) {
+        setError('TTS offline')
       }
-      setError('TTS offline')
       return
     }
 
