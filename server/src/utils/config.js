@@ -58,6 +58,9 @@ const config = {
   // Paths & Uploads
   uploadDir: resolve(process.env.UPLOAD_DIR || './uploads'),
   maxUploadSizeBytes: parseInt(process.env.MAX_UPLOAD_SIZE, 10) || 25 * 1024 * 1024,
+  maxVoiceRefSizeBytes:
+    parseInt(process.env.MAX_VOICE_REF_SIZE, 10) ||
+    Math.min(parseInt(process.env.MAX_UPLOAD_SIZE, 10) || 25 * 1024 * 1024, 10 * 1024 * 1024),
   dbPath: resolve(process.env.DB_PATH || './data/bolobrief.db'),
   corsOrigins: (process.env.CORS_ORIGIN || 'http://localhost:5173,http://127.0.0.1:5173')
     .split(',')

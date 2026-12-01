@@ -4,6 +4,7 @@ const MAP = {
   already_included: { label: 'ALREADY INCLUDED', color: 'emerald' },
   outside_scope: { label: 'OUTSIDE SCOPE', color: 'rose' },
   modification: { label: 'MODIFICATION', color: 'amber' },
+  conflict: { label: 'CONFLICT', color: 'rose' },
   needs_clarification: { label: 'NEEDS CLARIFICATION', color: 'blue' },
 }
 

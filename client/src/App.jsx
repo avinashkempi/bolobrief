@@ -6,6 +6,7 @@ import ProjectView from './pages/ProjectView.jsx'
 import ScopeView from './pages/ScopeView.jsx'
 import ChangeRequest from './pages/ChangeRequest.jsx'
 import Settings from './pages/Settings.jsx'
+import ReviewPage from './pages/ReviewPage.jsx'
 
 export default function App() {
   return (
@@ -17,6 +18,7 @@ export default function App() {
         <Route path="/projects/:id/scope" element={<ScopeView />} />
         <Route path="/projects/:id/changes/new" element={<ChangeRequest />} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="/review/:token" element={<ReviewPage />} />
       </Routes>
     </AppShell>
   )

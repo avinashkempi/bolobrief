@@ -15,3 +15,7 @@ export function approveChange(projectId, changeId) {
 export function rejectChange(projectId, changeId) {
   return post(`/projects/${projectId}/changes/${changeId}/reject`)
 }
+
+export function deferChange(projectId, changeId) {
+  return post(`/projects/${projectId}/changes/${changeId}/defer`)
+}

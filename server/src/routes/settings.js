@@ -19,7 +19,7 @@ const voiceUpload = multer({
       cb(null, `voice-ref-${Date.now()}${ext}`);
     },
   }),
-  limits: { fileSize: 10 * 1024 * 1024 },
+  limits: { fileSize: config.maxVoiceRefSizeBytes },
   fileFilter: audioFileFilter,
 });
 

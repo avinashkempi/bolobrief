@@ -3,6 +3,7 @@ import { useParams, Link } from 'react-router-dom'
 import { ArrowLeft, CheckCircle2, RefreshCw, Printer, Share2, Lock, Plus } from 'lucide-react'
 import { getScope, getScopeVersions, updateScope, approveScope, generateScope } from '../api/scope.js'
 import { getProject } from '../api/projects.js'
+import { getReviewLinks, createReviewLink, revokeReviewLink } from '../api/review.js'
 import { Button } from '../components/common/Button.jsx'
 import { Badge } from '../components/common/Badge.jsx'
 import { Card } from '../components/common/Card.jsx'
@@ -18,13 +19,16 @@ export default function ScopeView() {
   const [saving, setSaving] = useState(false)
   const [copied, setCopied] = useState(false)
   const [error, setError] = useState(null)
+  const [reviewLinks, setReviewLinks] = useState([])
+  const [reviewResponses, setReviewResponses] = useState([])
 
   const load = useCallback(async () => {
     setLoading(true)
-    const [pRes, sRes, vRes] = await Promise.all([
+    const [pRes, sRes, vRes, rRes] = await Promise.all([
       getProject(id),
       getScope(id),
       getScopeVersions(id),
+      getReviewLinks(id),
     ])
     if (pRes.data?.project) setProject(pRes.data.project)
     if (sRes.data?.scope) {
@@ -32,6 +36,10 @@ export default function ScopeView() {
       setDraftContent(sRes.data.scope.content)
     }
     if (vRes.data?.versions) setVersions(vRes.data.versions)
+    if (rRes.data) {
+      setReviewLinks(rRes.data.links || [])
+      setReviewResponses(rRes.data.responses || [])
+    }
     setLoading(false)
   }, [id])
 
@@ -78,10 +86,24 @@ export default function ScopeView() {
     else await load()
   }
 
-  const handleShare = () => {
-    navigator.clipboard?.writeText(window.location.href)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
+  const handleShare = async () => {
+    const { data: res, error: err } = await createReviewLink(id, { scope_version_id: scope?.id, expires_in_hours: 72, allow_decision: true })
+    if (err) {
+      setError(typeof err === 'string' ? err : err.message)
+      return
+    }
+    if (res?.link?.token) {
+      const shareUrl = `${window.location.origin}/review/${res.link.token}`
+      navigator.clipboard?.writeText(shareUrl)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2500)
+      await load()
+    }
+  }
+
+  const handleRevokeLink = async (linkId) => {
+    await revokeReviewLink(id, linkId)
+    await load()
   }
 
   if (loading) return <LoadingSpinner label="Loading scope agreement..." />
@@ -321,6 +343,48 @@ export default function ScopeView() {
                 </button>
               ))}
             </div>
+          </Card>
+
+          <Card className="space-y-3" padding="p-4">
+            <h3 className="font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-muted">
+              Stakeholder Review Links
+            </h3>
+            {reviewLinks.length === 0 ? (
+              <p className="text-xs text-ink-muted">Click Share above to create an expiring read-only review link.</p>
+            ) : (
+              <div className="space-y-2 text-xs">
+                {reviewLinks.map((rl) => (
+                  <div key={rl.id} className="p-2 rounded-sm border border-subtle bg-canvas space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono text-[11px] text-ink-primary">v{rl.scope_version}</span>
+                      {rl.revoked_at ? (
+                        <Badge color="rose">REVOKED</Badge>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleRevokeLink(rl.id)}
+                          className="font-mono text-[10px] uppercase tracking-wider text-[var(--status-danger)] hover:underline cursor-pointer"
+                        >
+                          Revoke
+                        </button>
+                      )}
+                    </div>
+                    <p className="font-mono text-[10px] text-ink-muted truncate">/review/{rl.token}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+            {reviewResponses.length > 0 && (
+              <div className="pt-2 border-t border-subtle space-y-1.5">
+                <p className="font-mono text-[10px] uppercase tracking-widest text-ink-muted">Responses ({reviewResponses.length})</p>
+                {reviewResponses.map((rr) => (
+                  <div key={rr.id} className="text-xs text-ink-primary">
+                    <span className="font-medium">{rr.reviewer_name}</span>: <span className="font-mono text-[10px] uppercase">{rr.decision}</span>
+                    {rr.comment && <p className="text-ink-muted">{rr.comment}</p>}
+                  </div>
+                ))}
+              </div>
+            )}
           </Card>
         </div>
       </div>

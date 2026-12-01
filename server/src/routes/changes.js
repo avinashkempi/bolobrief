@@ -283,4 +283,33 @@ router.post('/:changeId/reject', requireParam('projectId', 'changeId'), (req, re
   }
 });
 
+// POST /api/projects/:projectId/changes/:changeId/defer
+router.post('/:changeId/defer', requireParam('projectId', 'changeId'), (req, res, next) => {
+  try {
+    const db = getDb();
+    const cr = db.prepare('SELECT * FROM change_requests WHERE id = ? AND project_id = ?').get(req.params.changeId, req.params.projectId);
+    if (!cr) {
+      return res.status(404).json({ error: { message: 'Change request not found', code: 'NOT_FOUND' } });
+    }
+    if (cr.status !== 'pending') {
+      return res.status(409).json({
+        error: { message: `Change request has already been ${cr.status}.`, code: 'ALREADY_PROCESSED' },
+      });
+    }
+
+    db.prepare(`UPDATE change_requests SET status = 'deferred', decided_at = datetime('now') WHERE id = ?`).run(cr.id);
+    const updatedCr = db.prepare('SELECT * FROM change_requests WHERE id = ?').get(cr.id);
+    res.json({
+      change: {
+        ...updatedCr,
+        baseline_scope_version_id: updatedCr.baseline_scope_version_id || updatedCr.scope_version_id,
+        analysis: JSON.parse(updatedCr.analysis),
+        change_document: updatedCr.change_document ? JSON.parse(updatedCr.change_document) : null,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 export default router;

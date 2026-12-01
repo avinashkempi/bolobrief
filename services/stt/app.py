@@ -40,7 +40,7 @@ WHISPER_COMPUTE_TYPE: str = os.getenv("WHISPER_COMPUTE_TYPE", "int8")
 MODEL_PATH: str = os.getenv("MODEL_PATH", "ARTPARK-IISc/SraVaani-1.0")
 DEVICE: str = os.getenv("DEVICE", "cpu")
 PRELOAD_MODEL: bool = os.getenv("PRELOAD_MODEL", "false").strip().lower() == "true"
-MAX_FILE_SIZE: int = 25 * 1024 * 1024  # 25 MB
+MAX_FILE_SIZE: int = int(os.getenv("MAX_UPLOAD_SIZE", str(25 * 1024 * 1024)))  # 25 MB default
 ALLOWED_EXTENSIONS: set[str] = {".wav", ".webm", ".mp3", ".ogg", ".flac", ".m4a"}
 
 # Indian and common language mappings for Whisper ISO-639-1 codes

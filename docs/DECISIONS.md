@@ -16,6 +16,13 @@ Record durable decisions here so the agent does not repeatedly revisit settled c
 
 ## Architecture & Security Decisions
 
+### DEC-008 — Read-only Technical Feasibility Investigator & Tokenized Stakeholder Review Links
+- **Date:** 2026-12-01
+- **Status:** ACCEPTED
+- **Context:** Phase 5 required repository-grounded feasibility analysis without executing untrusted repo code, and Phase 6 required sharing scope snapshots with external stakeholders without granting full app access or allowing silent baseline edits.
+- **Decision:** Implement `createRepoReader` (`server/src/services/feasibility/repo-reader.js`) strictly read-only (GitHub REST API or path-traversal-guarded local directory) with static manifest parsing (`manifest-analyzer.js`) and Zod-validated `FeasibilityReportSchema` citations; implement `review_links` and `review_responses` in SQLite with cryptographic 48-char hex tokens, expiration, revocation (`410 LINK_REVOKED`/`LINK_EXPIRED`), and read-only public routes (`/api/review/:token`).
+- **Consequences:** External reviewers can inspect scope snapshots and submit attributed comments/approvals/change requests without mutating `scope_versions`, and feasibility reports explicitly separate `verified_findings` from `assumptions` and `unknowns`.
+
 ### DEC-007 — Independent AI provider defaults & explicit mode telemetry
 - **Date:** 2026-12-01
 - **Status:** ACCEPTED

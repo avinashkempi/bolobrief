@@ -147,6 +147,7 @@ router.patch('/:projectId/requirements/:reqId', requireParam('projectId', 'reqId
     const provenance = req.body.provenance ?? existing.provenance ?? 'inferred';
     const status = req.body.status ?? existing.status;
     const priority = req.body.priority ?? existing.priority;
+    const category = req.body.category !== undefined ? String(req.body.category).trim() || existing.category : existing.category;
     const description = req.body.description !== undefined ? String(req.body.description).trim() : existing.description;
     const confirmedAt = (provenance === 'confirmed' || provenance === 'client-approved')
       ? (existing.confirmed_at || new Date().toISOString())
@@ -154,9 +155,9 @@ router.patch('/:projectId/requirements/:reqId', requireParam('projectId', 'reqId
 
     db.prepare(`
       UPDATE requirements
-      SET provenance = ?, status = ?, priority = ?, description = ?, confirmed_at = ?
+      SET provenance = ?, status = ?, priority = ?, category = ?, description = ?, confirmed_at = ?
       WHERE id = ? AND project_id = ?
-    `).run(provenance, status, priority, description, confirmedAt, req.params.reqId, req.params.projectId);
+    `).run(provenance, status, priority, category, description, confirmedAt, req.params.reqId, req.params.projectId);
 
     const updated = db.prepare('SELECT * FROM requirements WHERE id = ?').get(req.params.reqId);
     res.json({ requirement: updated });

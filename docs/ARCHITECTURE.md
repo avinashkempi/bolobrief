@@ -370,7 +370,7 @@ Defined in `docker-compose.yml`, `client/Dockerfile`, `server/Dockerfile`, `serv
 | `stt` | `python:3.12-slim` | `8001:8001` | `with-models` | Installs `libsndfile1`, `ffmpeg`, `requirements.txt`; 8 GB memory limit; `MODEL_PATH=ARTPARK-IISc/SraVaani-1.0` |
 | `tts` | `python:3.12-slim` | `8002:8002` | `with-models` | Installs `libsndfile1`, `ffmpeg`, `requirements.txt`; 8 GB memory limit; `MODEL_PATH=ARTPARK-IISc/DhVaani-0.5` |
 
-- **Default Startup (`docker compose up`):** Starts only `client` and `backend`. `backend` points `OLLAMA_URL=http://host.docker.internal:11434` and `STT_URL=http://host.docker.internal:8001` to reach host services, and `TTS_URL=http://tts:8002`. If host Ollama/STT are not running, `backend` automatically enters demo mode (`DEMO_MODE=auto`).
+- **Default Startup (`docker compose up`):** Starts only `client` and `backend`. `backend` sets `OLLAMA_URL=http://host.docker.internal:11434`, `STT_URL=${STT_URL:-http://stt:8001}`, and `TTS_URL=${TTS_URL:-http://tts:8002}`. Because `stt` and `tts` are under `profiles: ["with-models"]`, default `docker compose up` leaves `stt` and `tts` DNS names unresolvable unless `--profile with-models` is enabled or `STT_URL`/`TTS_URL` are overridden; when unreachable under `DEMO_MODE=auto`, `backend` automatically enters demo mode.
 - **Native macOS Startup (`start.sh`):** Checks Node.js and Ollama (`qwen3.5:9b`), seeds SQLite if missing, starts Express (`:3001`) and Vite (`:5173`), and optionally prompts to start `services/stt` and `services/tts` using local Python virtualenvs (`$HOME/Projects/indic-speech/sravaani/.venv` and `dhvaani/.venv`).
 
 ---
@@ -385,7 +385,7 @@ Loaded by `server/src/utils/config.js` (checking `server/.env`, then root `.env`
 | `NODE_ENV` | `development` | Backend | Controls 500 error detail exposure |
 | `DB_PATH` | `./data/bolobrief.db` | Backend | SQLite database file path |
 | `UPLOAD_DIR` | `./uploads` | Backend | Directory for temp STT & voice-reference uploads |
-| `MAX_UPLOAD_SIZE` | `26214400` | `.env.example` | Documented upload limit (note: `transcription.js` hardcodes `25 * 1024 * 1024`) |
+| `MAX_UPLOAD_SIZE` | `26214400` | `config.js`, `transcription.js` | Max STT audio upload size in bytes (`settings.js` still hardcodes `10 MB` for voice-ref; `services/stt/app.py` hardcodes `25 MB`) |
 | `LLM_PROVIDER` | `local` | Backend | `'local'` (Ollama) or `'groq'` |
 | `OLLAMA_URL` | `http://localhost:11434` | Backend | Ollama server URL |
 | `OLLAMA_MODEL` | `qwen3.5:9b` | Backend | Ollama model name |
@@ -432,8 +432,12 @@ Loaded by `server/src/utils/config.js` (checking `server/.env`, then root `.env`
 
 ### Known Gaps, Mismatches & Limitations
 1. **No Authentication / Multi-Tenancy:** All API endpoints and `user_preferences` (`id = 'default'`) are single-tenant without authentication.
-2. **Legacy Unused `ollama.js`:** `server/src/services/ollama.js` is superseded by `server/src/services/llm.js` but remains in the repository.
-3. **Automated Test Coverage:** `server/tests/api.test.js`, `server/tests/phase2.test.js`, `server/tests/phase3.test.js`, and `server/tests/stt-client.test.js` (15 tests total) cover demo-mode workflows, Zod schemas, baseline conflict guards, security guards, and STT helpers, but there are no automated frontend tests or live-model integration tests.
+2. **Docker Compose `STT_URL` / `TTS_URL` Profile Mismatch:** `docker-compose.yml` defaults `STT_URL` to `http://stt:8001` and `TTS_URL` to `http://tts:8002`, even though `stt` and `tts` are in the `with-models` profile and do not start during default `docker compose up`.
+3. **Superseded Scope Mutability:** `PUT /api/projects/:projectId/scope/:versionId` in `server/src/routes/scope.js` only blocks `status === 'approved'`, not `status === 'superseded'`.
+4. **Hardcoded Upload Limits in Voice-Ref & Python STT:** `server/src/routes/settings.js` hardcodes `10 * 1024 * 1024` for voice-reference uploads and `services/stt/app.py` hardcodes `MAX_FILE_SIZE = 25 * 1024 * 1024` rather than reading `MAX_UPLOAD_SIZE`.
+5. **Silent Demo Fallback in `DEMO_MODE=auto`:** When `DEMO_MODE=auto` and Ollama or STT goes offline, `ai-orchestrator.js` falls back to `demo.js` (`200 OK` with `demo: true`) rather than failing unless `DEMO_MODE=off` is set.
+6. **Legacy Unused `ollama.js`:** `server/src/services/ollama.js` is superseded by `server/src/services/llm.js` but remains in the repository.
+7. **Automated Test Coverage:** `server/tests/api.test.js`, `server/tests/phase2.test.js`, `server/tests/phase3.test.js`, and `server/tests/stt-client.test.js` (15 tests total) cover demo-mode workflows, Zod schemas, baseline conflict guards, security guards, and STT helpers, but there are no automated frontend tests or live-model integration tests.
 
 ---
 

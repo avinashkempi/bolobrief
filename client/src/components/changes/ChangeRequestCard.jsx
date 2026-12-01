@@ -1,12 +1,19 @@
 import { Card } from '../common/Card.jsx'
 import { Badge } from '../common/Badge.jsx'
 import { Button } from '../common/Button.jsx'
-import { Check, X } from 'lucide-react'
+import { Check, X, Clock } from 'lucide-react'
 
-export function ChangeRequestCard({ change, onApprove, onReject, loading = false }) {
+export function ChangeRequestCard({ change, onApprove, onReject, onDefer, loading = false }) {
   if (!change) return null
   const doc = change.change_document || {}
-  const statusColor = change.status === 'approved' ? 'emerald' : change.status === 'rejected' ? 'rose' : 'amber'
+  const statusColor =
+    change.status === 'approved'
+      ? 'emerald'
+      : change.status === 'rejected'
+        ? 'rose'
+        : change.status === 'deferred'
+          ? 'slate'
+          : 'amber'
 
   return (
     <Card className="space-y-5">
@@ -79,8 +86,13 @@ export function ChangeRequestCard({ change, onApprove, onReject, loading = false
         </div>
       )}
 
-      {change.status === 'pending' && (onApprove || onReject) && (
+      {change.status === 'pending' && (onApprove || onReject || onDefer) && (
         <div className="flex flex-wrap items-center justify-end gap-3 pt-3 border-t border-subtle">
+          {onDefer && (
+            <Button variant="secondary" onClick={() => onDefer(change.id)} disabled={loading}>
+              <Clock className="w-4 h-4" /> Defer
+            </Button>
+          )}
           {onReject && (
             <Button variant="secondary" onClick={() => onReject(change.id)} disabled={loading}>
               <X className="w-4 h-4" /> Reject Change

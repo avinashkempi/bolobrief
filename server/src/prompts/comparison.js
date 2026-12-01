@@ -13,6 +13,7 @@ CLASSIFICATION CATEGORIES (use exact strings):
 - "already_included": Clearly covered in the approved functional requirements or deliverables.
 - "outside_scope": Not in the approved scope, or explicitly listed in exclusions.
 - "modification": Changes an existing approved requirement, timeline, or architecture.
+- "conflict": Directly contradicts or conflicts with an agreed requirement, constraint, or exclusion.
 - "needs_clarification": Ambiguous; requires client clarification before classifying.
 
 RULES:
@@ -23,7 +24,7 @@ RULES:
   "classifications": [
     {
       "aspect": "Specific requirement or ask",
-      "classification": "already_included | outside_scope | modification | needs_clarification",
+      "classification": "already_included | outside_scope | modification | conflict | needs_clarification",
       "explanation": "Clear explanation of why it falls into this category",
       "original_scope_reference": "e.g. FR-002 or Exclusions",
       "impact": "high | medium | low"

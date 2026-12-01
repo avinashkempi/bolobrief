@@ -3,7 +3,7 @@ import { useParams, Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Keyboard } from 'lucide-react'
 import { getProject } from '../api/projects.js'
 import { transcribeAudio } from '../api/conversations.js'
-import { analyzeChange, approveChange, rejectChange } from '../api/changes.js'
+import { analyzeChange, approveChange, rejectChange, deferChange } from '../api/changes.js'
 import { useAudioRecorder } from '../hooks/useAudioRecorder.js'
 import { MicrophoneButton } from '../components/voice/MicrophoneButton.jsx'
 import { WaveformDisplay } from '../components/voice/WaveformDisplay.jsx'
@@ -123,6 +123,17 @@ export default function ChangeRequest() {
     setChangeResult(data.change)
   }
 
+  const handleDeferChange = async (changeId) => {
+    setActionLoading(true)
+    const { data, error: err } = await deferChange(id, changeId)
+    setActionLoading(false)
+    if (err) {
+      setError(typeof err === 'string' ? err : err.message)
+      return
+    }
+    setChangeResult(data.change)
+  }
+
   if (loading) return <LoadingSpinner label="Loading project baseline..." />
 
   return (
@@ -201,6 +212,7 @@ export default function ChangeRequest() {
             change={changeResult}
             onApprove={handleApproveChange}
             onReject={handleRejectChange}
+            onDefer={handleDeferChange}
             loading={actionLoading}
           />
         </div>

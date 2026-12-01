@@ -139,5 +139,32 @@ describe('Phase 2 — Requirement & Scope Integrity', () => {
     assert.equal(appCr2.status, 409);
     const conflictErr = await appCr2.json();
     assert.equal(conflictErr.error.code, 'BASELINE_CONFLICT');
+
+    // 8. Superseded scope v1 MUST also be immutable
+    const editSuperseded = await fetch(`${baseUrl}/projects/${project.id}/scope/${v1.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content: { project_overview: 'Tampered' } }),
+    });
+    assert.equal(editSuperseded.status, 400);
+    const supersededErr = await editSuperseded.json();
+    assert.equal(supersededErr.error.code, 'IMMUTABLE_SCOPE');
+
+    // 9. Conflict classification and defer workflow
+    const cr3Res = await fetch(`${baseUrl}/projects/${project.id}/changes/analyze`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'Remove GST invoicing (conflict with agreed v1 scope).' }),
+    });
+    assert.equal(cr3Res.status, 201);
+    const { change: cr3 } = await cr3Res.json();
+    assert.equal(cr3.analysis.classifications[0].classification, 'conflict');
+
+    const deferRes = await fetch(`${baseUrl}/projects/${project.id}/changes/${cr3.id}/defer`, {
+      method: 'POST',
+    });
+    assert.equal(deferRes.status, 200);
+    const { change: deferredCr } = await deferRes.json();
+    assert.equal(deferredCr.status, 'deferred');
   });
 });

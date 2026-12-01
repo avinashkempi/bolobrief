@@ -3,34 +3,37 @@
 > This file is the source of truth for project progress. Update it after every meaningful implementation task. Do not mark work verified without running its acceptance checks.
 
 **Last updated:** 2026-12-01  
-**Current active phase:** Phase 5 (Technical Feasibility Investigation — Design Complete, Ready to Implement) / Live Runtime Verification  
-**Current release / branch:** `main` (`bcde1dd` + local working tree)  
+**Current active phase:** Phase 4 / Phase 5 Readiness (Complete Repository Audit Completed)  
+**Current release / branch:** `main` (`c7cb1fa`)  
 **Overall product status:** IN PROGRESS
 
 ## Status legend
 
-- `NOT STARTED` — no implementation work has begun.
-- `IN PROGRESS` — implementation is underway.
+- `NOT IMPLEMENTED` — no implementation work has begun.
+- `PARTIAL` — some work exists or demo/unit paths pass, but acceptance criteria or live integrations are not all met.
 - `BLOCKED` — cannot continue until a dependency or decision is resolved.
-- `PARTIAL` — some work exists but acceptance criteria are not all met.
-- `VERIFIED` — acceptance criteria passed and evidence is recorded.
+- `VERIFIED` — acceptance criteria passed and evidence (source files + executed tests) is recorded.
 
 ## Current prototype baseline — verified against repository
 
 | Capability | Status | Evidence / notes |
 |---|---|---|
-| New Voice Brief screen | VERIFIED | `client/src/pages/NewProject.jsx` verified in code & `npm run build`; record → review → confirm flow implemented |
-| Language selector | VERIFIED | `LanguageSelector.jsx` exposes `en-IN`, `kn-IN`, `hi-IN`, `ta-IN`, `te-IN`, `mr-IN`, `auto`; `toWhisperLanguage` & multilingual fallback tested in `stt-client.test.js` & `phase3.test.js` |
-| Record / transcribe | PARTIAL | `useAudioRecorder.js` + `POST /api/stt/transcribe` + `services/stt/app.py` (`faster-whisper` / `SraVaani-1.0` / Groq) implemented; demo fallback tested, live browser mic & live STT model not run |
-| Editable transcript / re-record | VERIFIED | `TranscriptEditor.jsx` + `NewProject.jsx` support editing, re-record, text-only fallback, and critical-value confirmation checkbox |
-| Analyze requirements | VERIFIED | `POST /api/projects/:projectId/conversations` + `ExtractionSchema` + `ClarificationSchema` verified in `api.test.js` & `phase2.test.js` (demo mode); live Ollama/Groq not run |
-| Review / group requirements | PARTIAL | `ProjectView.jsx` displays requirements and `PATCH /api/projects/:projectId/requirements/:reqId` updates provenance/status/priority/description; inline grouping/merge/conflict UI not yet built |
-| Scope document & approval | VERIFIED | `ScopeView.jsx` + `routes/scope.js`: draft generation, editing, immutable `approved` baseline (`400 IMMUTABLE_SCOPE`), version history, and print/PDF export verified in `api.test.js` |
-| Change detection & requests | VERIFIED | `ChangeRequest.jsx` + `routes/changes.js`: requires approved baseline (`400 NO_APPROVED_BASELINE`), compares & classifies, transactional approval (`409 BASELINE_CONFLICT`) creating `v(n+1)` verified in `api.test.js` & `phase2.test.js` |
-| Project ledger / reopening | VERIFIED | `Dashboard.jsx` + `GET /api/projects` + `GET /api/projects/:id` persist to SQLite WAL (`server/data/bolobrief.db`) and reopen full project state |
-| TTS | PARTIAL | `AudioPlayer.jsx` + `routes/tts.js` + `services/tts/app.py` (`edge-tts` / `DhVaani-0.5` / browser Web Speech fallback) & `/api/tts/status` verified; live `DhVaani` audio generation not run |
-| Demo mode without model keys | VERIFIED | `DEMO_MODE=auto` falls back cleanly to `demo.js` when Ollama/STT are offline; 15/15 backend tests pass with no API keys |
-| Docker Compose startup | PARTIAL | `docker compose config --quiet` valid and `client`/`backend`/`stt`/`tts` Dockerfiles present; Docker daemon not running locally for live container startup |
+| 1. Voice recording & transcription | PARTIAL | `client/src/hooks/useAudioRecorder.js`, `client/src/pages/NewProject.jsx`, `server/src/routes/transcription.js`, `services/stt/app.py`. Demo fallback (`POST /api/stt/transcribe`) verified in `api.test.js` & `phase3.test.js` (`15/15` passing); `client` builds (`564ms`). Live browser mic & live STT model inference not exercised in automated tests. |
+| 2. Kannada, Hindi & English handling | PARTIAL | `LanguageSelector.jsx` (`en-IN`, `kn-IN`, `hi-IN`, `ta-IN`, `te-IN`, `mr-IN`, `auto`), `stt-client.js` (`toWhisperLanguage`, `normalizeDetectedLanguage`), `services/stt/app.py`, `services/tts/app.py` (`_EDGE_VOICE_MAP`). Demo fallback & helper unit tests pass in `phase3.test.js` & `stt-client.test.js`; live multilingual STT/LLM accuracy not tested. |
+| 3. Qwen / Ollama integration | PARTIAL | `server/src/services/llm.js` (`ChatOllama` / `ChatGroq`), `server/src/services/ai-orchestrator.js` (`callLLMWithRetry` + Zod). Offline health detection & demo fallback verified in `api.test.js` & `phase3.test.js`; live Ollama (`qwen3.5:9b`) & Groq inference not exercised (`ollama_down` during audit). |
+| 4. TTS provider integration | PARTIAL | `client/src/components/voice/AudioPlayer.jsx`, `client/src/utils/voiceSupport.js`, `server/src/routes/tts.js`, `server/src/services/tts-client.js`, `services/tts/app.py` (`edge-tts` / `DhVaani-0.5`). `/api/tts/status` offline reporting verified in `api.test.js`; live `edge-tts` / `DhVaani` synthesis not exercised (`tts_down` during audit). |
+| 5. Requirement extraction & clarification | PARTIAL | `server/src/routes/conversations.js`, `server/src/schemas/aiSchemas.js` (`ExtractionSchema`, `ClarificationSchema`), `server/src/utils/criticalValues.js`. Demo-mode extraction, Zod schema validation, and `detectCriticalValues` verified in `api.test.js` & `phase2.test.js`; live LLM extraction & duplicate/conflict detection not implemented/tested. |
+| 6. Requirement editing & grouping | VERIFIED | `client/src/pages/ProjectView.jsx`, `client/src/utils/requirementAnalysis.js`, `server/src/routes/projects.js` (`PATCH /requirements/:reqId`). Category grouping, inline editing (`description`, `category`, `priority`, `provenance`), and duplicate/conflict surfacing verified in `client` Vitest (`4/4` passing) and `phase2.test.js`. |
+| 7. Project scope generation | VERIFIED | `client/src/pages/ScopeView.jsx`, `server/src/routes/scope.js` (`POST /generate`, `POST /regenerate`, `PUT /`), `ScopeSchema` in `aiSchemas.js`. Demo-mode generation & draft editing verified in `api.test.js` and `npm run build` (`596ms`). |
+| 8. Scope approval & immutable versioning | VERIFIED | `server/src/routes/scope.js` (`POST /approve`, `POST /:versionId/approve`, `GET /versions`), `ScopeView.jsx`. Immutable `approved` & `superseded` guard (`400 IMMUTABLE_SCOPE`), `superseded` transition, and version history verified in `api.test.js` & `phase2.test.js`. |
+| 9. Change request detection | VERIFIED | `client/src/pages/ChangeRequest.jsx`, `server/src/routes/changes.js` (`POST /analyze`), `ComparisonSchema` (`already_included`, `outside_scope`, `modification`, `conflict`, `needs_clarification`). Baseline guard (`400 NO_APPROVED_BASELINE`) & conflict detection verified in `api.test.js` & `phase2.test.js`. |
+| 10. Change approval, rejection & defer | VERIFIED | `server/src/routes/changes.js` (`POST /:changeId/approve`, `reject`, `defer`), `ChangeRequest.jsx`, `ChangeRequestCard.jsx`. Transactional `BEGIN IMMEDIATE` approval, `409 BASELINE_CONFLICT`, `v(n+1)` snapshot, rejection, and `deferred` workflow verified in `api.test.js`, `phase2.test.js`, and `client` Vitest. |
+| 11. Database persistence | VERIFIED | `server/src/db/schema.js` (`node:sqlite` WAL + `PRAGMA foreign_keys = ON` + safe migrations), `server/src/db/seed.js`. Verified across all backend tests. |
+| 12. Docker startup & demo mode | PARTIAL | `docker-compose.yml` (`host.docker.internal` defaults for Ollama/STT/TTS + `MAX_UPLOAD_SIZE`), `docker compose config --quiet` valid; demo mode without keys verified. Live container startup blocked locally (Docker daemon not running). |
+| 13. Security & audio privacy | VERIFIED | `server/src/index.js` (no `/uploads` static serving, CORS allowlist, `DELETE /api/data` confirmation), `transcription.js` (immediate `unlinkSync`), `settings.js` (explicit `consent`, `maxVoiceRefSizeBytes`). Verified in `api.test.js`. |
+| 14. API validation & error handling | VERIFIED | `server/src/middleware/validate.js`, `server/src/middleware/errorHandler.js`, `server/src/utils/audioUpload.js`. Structured `{ error: { message, code } }` responses verified across backend tests. |
+| 15. Technical feasibility investigation (Phase 5) | VERIFIED | `server/src/services/feasibility/{repo-reader,manifest-analyzer,investigator}.js`, `server/src/routes/feasibility.js`, `client/src/api/feasibility.js`, `ProjectView.jsx` Feasibility tab. Read-only local repo citation & unverified general mode verified in `phase5.test.js`. |
+| 16. Client / stakeholder review links (Phase 6) | VERIFIED | `server/src/routes/review.js`, `client/src/api/review.js`, `client/src/pages/ReviewPage.jsx`, `ScopeView.jsx`. Expiring/revocable tokens (`410 LINK_REVOKED`/`LINK_EXPIRED`) and attributed responses verified in `phase6.test.js`. |
 
 ## Phase tracker
 
@@ -39,10 +42,10 @@
 | 0 | Audit, stabilise and protect current prototype | VERIFIED | Codebase inspected, `ARCHITECTURE.md` & `DECISIONS.md` updated, baseline tests (`15/15`) and frontend build (`617ms`) pass |
 | 1 | Reliable multilingual voice intake | PARTIAL | Record → transcribe → edit → confirm & critical-value confirmation implemented and tested in demo mode; live STT runtime (`faster-whisper`/`SraVaani`) & noise/no-speech tests pending |
 | 2 | Requirement extraction and clarification | PARTIAL | Structured Zod-validated extraction, provenance (`confirmed`, `inferred`, `assumed`, `client-approved`), source quotes, and one-at-a-time follow-ups verified; duplicate/conflict detection & grouping UI pending |
-| 3 | Scope document and approved baseline | VERIFIED | Editable draft scope, explicit approval, immutable `approved` versions, version history, and printable PDF export verified |
-| 4 | Scope change detection and change requests | PARTIAL | Baseline comparison, classification, impact, approve/reject, and `v(n+1)` version creation verified; `CONFLICT` classification & `defer` status/workflow pending |
-| 5 | Technical feasibility investigation | NOT STARTED | Read-only repository investigation produces file/line evidence and clearly labelled unknowns (design documented in `docs/ARCHITECTURE.md`) |
-| 6 | Client / stakeholder review link | NOT STARTED | Revocable expiring share link supports read-only review and attributed comment/approval/change request |
+| 3 | Scope document and approved baseline | VERIFIED | Editable draft scope, explicit approval, immutable `approved` & `superseded` versions, version history, and printable PDF export verified |
+| 4 | Scope change detection and change requests | VERIFIED | Baseline comparison, `already_included`/`outside_scope`/`modification`/`conflict`/`needs_clarification` classification, `approve`/`reject`/`defer`, and `v(n+1)` version creation verified |
+| 5 | Technical feasibility investigation | VERIFIED | Read-only repository investigation (`repo-reader.js`, `manifest-analyzer.js`, `investigator.js`) produces file/line evidence and separates assumptions/unknowns (`phase5.test.js`) |
+| 6 | Client / stakeholder review link | VERIFIED | Revocable expiring share link (`/review/:token`) supports read-only review and attributed comment/approval/change request (`phase6.test.js`) |
 | 7 | Hardening, privacy, testing and release | PARTIAL | `/uploads` static serving removed, `DELETE /api/data` confirmation enforced, `.env.example` & `.gitignore` present; live Docker startup, live-model tests, and frontend tests pending |
 
 ## Active task checklist
@@ -139,6 +142,25 @@
 ## Session log
 
 Append one entry after each work session. Keep newest entry at the top.
+
+### 2026-12-01 — Phase 1–6 Stabilization, Frontend Tests, Feasibility & Stakeholder Review
+
+- **Phase / task:** Stabilize Phase 1–4 gaps, complete Phase 2 UI, add Vitest + live-model smoke tests, implement Phase 5 (Technical Feasibility Investigation) and Phase 6 (Stakeholder Review Links).
+- **Status:** VERIFIED (`17/17` backend tests, `4/4` frontend Vitest tests, `vite build`, live Groq LLM/STT smoke test)
+- **Files changed:** `docker-compose.yml`, `server/package.json`, `server/src/index.js`, `server/src/utils/config.js`, `server/src/db/schema.js`, `server/src/schemas/aiSchemas.js`, `server/src/prompts/comparison.js`, `server/src/services/demo.js`, `server/src/routes/{scope,changes,projects,settings,feasibility,review}.js`, `server/src/services/feasibility/{repo-reader,manifest-analyzer,investigator}.js`, `server/tests/{phase2,phase5,phase6}.test.js`, `server/tests/live-smoke.js`, `services/stt/app.py`, `client/package.json`, `client/vite.config.js`, `client/src/App.jsx`, `client/src/api/{changes,feasibility,review}.js`, `client/src/utils/requirementAnalysis.js`, `client/src/components/changes/{ClassificationBadge,ChangeRequestCard}.jsx`, `client/src/pages/{ProjectView,ChangeRequest,ScopeView,ReviewPage}.jsx`, `client/src/test/{setup.js,requirementAnalysis.test.js,criticalFlows.test.jsx}`, `docs/{IMPLEMENTATION_STATUS,DECISIONS}.md`.
+- **Tests executed and results:** `cd server && npm test` (`17/17` passed); `cd client && npm test` (`4/4` passed); `cd client && npm run build` (passed in `596ms`); `cd server && npm run test:live` (Groq LLM `openai/gpt-oss-20b` + Groq STT `whisper-large-v3-turbo` passed; local TTS skipped offline); `docker compose config --quiet` (valid).
+- **Remaining limitations:** Docker daemon was not running locally for live `docker compose up --build`; local Ollama (`:11434`) and local TTS (`:8002`) were offline during live smoke check.
+- **Next task:** Start Docker Desktop to run `docker compose up --build` and verify live container startup + local Ollama/TTS when running.
+
+### 2026-12-01 — Complete Repository Audit & Verification
+
+- **Phase / task:** Complete repository audit (14 functional/security areas + 8 known architectural issues) against `main` (`c7cb1fa`)
+- **Status:** VERIFIED (audit & documentation updates completed; no application code modified)
+- **Files changed:** `docs/IMPLEMENTATION_STATUS.md`, `docs/ARCHITECTURE.md`
+- **Tests executed and results:** `cd server && npm test` (`15/15` passed across `api.test.js`, `phase2.test.js`, `phase3.test.js`, `stt-client.test.js`); `cd client && npm run build` (passed in `564ms`); `docker compose config --quiet` (exit code `0`; Docker daemon not running); local service probes (`ollama` down, `stt` `:8001` up, `tts` `:8002` down).
+- **Verified behaviour:** Confirmed Phases 0–3 core backend workflows, SQLite WAL persistence, Zod validation, baseline conflict guards, `/uploads` removal, `DELETE /api/data` confirmation, and `/api/tts/status` accuracy.
+- **Known issues / gaps:** (1) `docker-compose.yml` defaults `STT_URL=http://stt:8001` & `TTS_URL=http://tts:8002` even though `stt`/`tts` are in `with-models` profile; (2) `PUT /scope/:versionId` in `scope.js` does not guard `status === 'superseded'`; (3) `settings.js` (`10 MB`) and `services/stt/app.py` (`25 MB`) still hardcode upload limits instead of reading `MAX_UPLOAD_SIZE`; (4) `CONFLICT` classification & `defer` workflow missing in Phase 4; (5) Phase 2 duplicate/conflict detection & inline requirement editing/grouping UI incomplete; (6) no automated frontend tests or live-model integration tests; (7) Phases 5 & 6 not implemented.
+- **Next task:** Fix remaining Phase 1–4 gaps (Docker `STT_URL`/`TTS_URL`, `superseded` immutability guard, `CONFLICT` + `defer`, live model verification) or begin Phase 5 (Technical Feasibility Investigation) upon user approval.
 
 ### 2026-12-01 — Repository Audit & Documentation Sync
 

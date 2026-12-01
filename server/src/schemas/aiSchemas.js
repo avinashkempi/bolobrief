@@ -82,7 +82,7 @@ export const ComparisonSchema = z.object({
   classifications: z.array(
     z.object({
       aspect: z.string().min(1),
-      classification: z.enum(['already_included', 'outside_scope', 'modification', 'needs_clarification']),
+      classification: z.enum(['already_included', 'outside_scope', 'modification', 'conflict', 'needs_clarification']),
       explanation: z.string().min(1),
       original_scope_reference: z.string().default(''),
       impact: z.enum(['high', 'medium', 'low']).default('medium'),
@@ -99,4 +99,26 @@ export const ComparisonSchema = z.object({
     assumptions: z.array(z.string()).default([]),
     confidence_level: z.enum(['high', 'medium', 'low']).default('medium'),
   }),
+});
+
+export const FeasibilityReportSchema = z.object({
+  question: z.string().min(1),
+  conclusion: z.enum(['feasible', 'feasible_with_changes', 'unclear', 'not_feasible']),
+  repo_connected: z.boolean().default(false),
+  summary: z.string().min(1),
+  verified_findings: z.array(
+    z.object({
+      claim: z.string().min(1),
+      file_path: z.string().min(1),
+      start_line: z.number().int().min(1),
+      end_line: z.number().int().min(1),
+      snippet: z.string().default(''),
+    })
+  ).default([]),
+  dependencies: z.array(z.string()).default([]),
+  impacts: z.array(z.string()).default([]),
+  risks: z.array(z.string()).default([]),
+  assumptions: z.array(z.string()).default([]),
+  unknowns: z.array(z.string()).default([]),
+  suggested_poc: z.string().default(''),
 });

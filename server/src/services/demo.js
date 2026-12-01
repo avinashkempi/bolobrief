@@ -279,6 +279,41 @@ export function getDemoScope(_requirements) {
 
 export function getDemoComparison(newRequest = '', _scope) {
   const lower = String(newRequest).toLowerCase();
+  const isConflict =
+    lower.includes('conflict') ||
+    lower.includes('without gst') ||
+    lower.includes('remove gst') ||
+    lower.includes('skip upi') ||
+    lower.includes('1 week') ||
+    lower.includes('free of cost');
+
+  if (isConflict) {
+    return {
+      classifications: [
+        {
+          aspect: 'Contradicts approved baseline constraint or deliverable',
+          classification: 'conflict',
+          explanation:
+            'This request directly conflicts with an agreed requirement or timeline/budget constraint in the approved v1 baseline.',
+          original_scope_reference: 'FR-004 (Payment Integration) / FR-006 (GST Invoicing) / Timeline',
+          impact: 'high',
+        },
+      ],
+      overall_assessment:
+        'CONFLICT detected: accepting this request contradicts existing approved deliverables or delivery constraints and requires an explicit scope trade-off.',
+      change_request: {
+        new_requirements: [newRequest.trim() || 'Resolve conflicting baseline requirement'],
+        reason_for_change: 'Client request contradicts an existing approved baseline constraint.',
+        additional_work: 'Re-baseline affected deliverables and update acceptance criteria.',
+        technical_dependencies: ['Stakeholder sign-off on baseline trade-off'],
+        estimated_additional_timeline: '1–2 weeks (pending conflict resolution)',
+        proposed_additional_budget: 'TBD (pending conflict resolution)',
+        assumptions: ['Existing approved deliverable must be explicitly superseded or retained.'],
+        confidence_level: 'high',
+      },
+    };
+  }
+
   const isInScopeOnly =
     (lower.includes('upi') || lower.includes('gst') || lower.includes('coupon') || lower.includes('whatsapp')) &&
     !lower.includes('multi-vendor') &&

@@ -86,7 +86,7 @@ export function initDatabase() {
       original_text TEXT NOT NULL,
       analysis TEXT NOT NULL,
       change_document TEXT,
-      status TEXT DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')),
+      status TEXT DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected','deferred')),
       decided_at TEXT,
       created_at TEXT DEFAULT (datetime('now'))
     );
@@ -100,6 +100,36 @@ export function initDatabase() {
       demo_mode INTEGER DEFAULT 0,
       created_at TEXT DEFAULT (datetime('now')),
       updated_at TEXT DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS investigations (
+      id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+      question TEXT NOT NULL,
+      repository_ref TEXT,
+      report TEXT NOT NULL,
+      status TEXT DEFAULT 'completed',
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS review_links (
+      id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+      scope_version_id TEXT NOT NULL REFERENCES scope_versions(id) ON DELETE CASCADE,
+      token TEXT NOT NULL UNIQUE,
+      allow_decision INTEGER DEFAULT 1,
+      expires_at TEXT NOT NULL,
+      revoked_at TEXT,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS review_responses (
+      id TEXT PRIMARY KEY,
+      review_link_id TEXT NOT NULL REFERENCES review_links(id) ON DELETE CASCADE,
+      reviewer_name TEXT NOT NULL,
+      decision TEXT NOT NULL CHECK(decision IN ('approved','changes_requested','comment')),
+      comment TEXT,
+      created_at TEXT DEFAULT (datetime('now'))
     );
   `);
 
@@ -122,6 +152,38 @@ export function initDatabase() {
       db.exec(sql);
     } catch {
       // Column already exists
+    }
+  }
+
+  // Migrate change_requests CHECK constraint if an existing DB lacks 'deferred'
+  const crTable = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='change_requests'").get();
+  if (crTable?.sql && !crTable.sql.includes("'deferred'")) {
+    db.exec('PRAGMA foreign_keys = OFF; BEGIN IMMEDIATE;');
+    try {
+      db.exec(`
+        CREATE TABLE change_requests_new (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+          scope_version_id TEXT NOT NULL REFERENCES scope_versions(id),
+          baseline_scope_version_id TEXT REFERENCES scope_versions(id),
+          original_text TEXT NOT NULL,
+          analysis TEXT NOT NULL,
+          change_document TEXT,
+          status TEXT DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected','deferred')),
+          decided_at TEXT,
+          created_at TEXT DEFAULT (datetime('now'))
+        );
+        INSERT INTO change_requests_new (id, project_id, scope_version_id, baseline_scope_version_id, original_text, analysis, change_document, status, decided_at, created_at)
+        SELECT id, project_id, scope_version_id, baseline_scope_version_id, original_text, analysis, change_document, status, decided_at, created_at FROM change_requests;
+        DROP TABLE change_requests;
+        ALTER TABLE change_requests_new RENAME TO change_requests;
+        COMMIT;
+      `);
+    } catch (err) {
+      try { db.exec('ROLLBACK'); } catch { /* ignore */ }
+      throw err;
+    } finally {
+      db.exec('PRAGMA foreign_keys = ON;');
     }
   }
 

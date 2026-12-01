@@ -127,8 +127,8 @@ router.put('/', requireParam('projectId'), (req, res, next) => {
     if (!latest) {
       return res.status(404).json({ error: { message: 'No scope version found', code: 'NOT_FOUND' } });
     }
-    if (latest.status === 'approved') {
-      return res.status(400).json({ error: { message: 'Approved scope versions are immutable. Generate a new version or submit a change request.', code: 'IMMUTABLE_SCOPE' } });
+    if (latest.status !== 'draft') {
+      return res.status(400).json({ error: { message: 'Approved or superseded scope versions are immutable. Generate a new version or submit a change request.', code: 'IMMUTABLE_SCOPE' } });
     }
 
     const newContent = req.body.content || req.body;
@@ -150,8 +150,8 @@ router.put('/:versionId', requireParam('projectId', 'versionId'), (req, res, nex
     if (!sv) {
       return res.status(404).json({ error: { message: 'Scope version not found', code: 'NOT_FOUND' } });
     }
-    if (sv.status === 'approved') {
-      return res.status(400).json({ error: { message: 'Approved scope versions are immutable.', code: 'IMMUTABLE_SCOPE' } });
+    if (sv.status !== 'draft') {
+      return res.status(400).json({ error: { message: 'Approved or superseded scope versions are immutable.', code: 'IMMUTABLE_SCOPE' } });
     }
 
     const newContent = req.body.content || req.body;

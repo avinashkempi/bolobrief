@@ -35,8 +35,9 @@ services:
       - GROQ_TIMEOUT_MS=${GROQ_TIMEOUT_MS:-60000}
       - OLLAMA_URL=${OLLAMA_URL:-http://host.docker.internal:11434}
       - OLLAMA_MODEL=${OLLAMA_MODEL:-qwen3.5:9b}
-      - STT_URL=${STT_URL:-http://stt:8001}
-      - TTS_URL=${TTS_URL:-http://tts:8002}
+      - STT_URL=${STT_URL:-http://host.docker.internal:8001}
+      - TTS_URL=${TTS_URL:-http://host.docker.internal:8002}
+      - MAX_UPLOAD_SIZE=${MAX_UPLOAD_SIZE:-26214400}
       - DEMO_MODE=${DEMO_MODE:-auto}
     volumes:
       - backend-data:/app/data
@@ -55,6 +56,7 @@ services:
       - STT_PORT=8001
       - DEVICE=cpu
       - MODEL_PATH=ARTPARK-IISc/SraVaani-1.0
+      - MAX_UPLOAD_SIZE=${MAX_UPLOAD_SIZE:-26214400}
     networks:
       - bolobrief
     profiles:

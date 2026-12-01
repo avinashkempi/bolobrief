@@ -14,6 +14,8 @@ import transcriptionRouter from './routes/transcription.js';
 import conversationsRouter from './routes/conversations.js';
 import scopeRouter from './routes/scope.js';
 import changesRouter from './routes/changes.js';
+import feasibilityRouter from './routes/feasibility.js';
+import { projectReviewRouter, publicReviewRouter } from './routes/review.js';
 import ttsRouter from './routes/tts.js';
 import settingsRouter from './routes/settings.js';
 
@@ -89,6 +91,9 @@ export function createApp() {
   app.use('/api/projects/:projectId/conversations', conversationsRouter);
   app.use('/api/projects/:projectId/scope', scopeRouter);
   app.use('/api/projects/:projectId/changes', changesRouter);
+  app.use('/api/projects/:projectId/feasibility', feasibilityRouter);
+  app.use('/api/projects/:projectId/review-links', projectReviewRouter);
+  app.use('/api/review', publicReviewRouter);
   app.use('/api', transcriptionRouter);
   app.use('/api/tts', ttsRouter);
   app.use('/api/settings', settingsRouter);

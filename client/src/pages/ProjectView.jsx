@@ -1,9 +1,11 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useParams, useSearchParams, Link, useNavigate } from 'react-router-dom'
-import { ArrowLeft, MessageSquare, FileText, AlertTriangle, LayoutList, Plus } from 'lucide-react'
+import { ArrowLeft, MessageSquare, FileText, AlertTriangle, LayoutList, Plus, Pencil, Check, X, Layers, SearchCode } from 'lucide-react'
 import { getProject, updateRequirement } from '../api/projects.js'
+import { groupRequirementsByCategory, detectRequirementIssues } from '../utils/requirementAnalysis.js'
 import { sendMessage } from '../api/conversations.js'
 import { generateScope } from '../api/scope.js'
+import { getInvestigations, runInvestigation } from '../api/feasibility.js'
 import { StatusBadge } from '../components/project/StatusBadge.jsx'
 import { Badge } from '../components/common/Badge.jsx'
 import { Button } from '../components/common/Button.jsx'
@@ -23,13 +25,27 @@ export default function ProjectView() {
   const [error, setError] = useState(null)
   const [sendingMsg, setSendingMsg] = useState(false)
   const [generatingScope, setGeneratingScope] = useState(false)
+  const [groupByCategory, setGroupByCategory] = useState(true)
+  const [editingReqId, setEditingReqId] = useState(null)
+  const [editDraft, setEditDraft] = useState({ description: '', category: 'feature', priority: 'medium', provenance: 'inferred' })
+  const [savingReq, setSavingReq] = useState(false)
+  const [investigations, setInvestigations] = useState([])
+  const [feasibilityQuestion, setFeasibilityQuestion] = useState('')
+  const [feasibilityRepo, setFeasibilityRepo] = useState('')
+  const [investigating, setInvestigating] = useState(false)
 
   const loadProject = useCallback(async () => {
-    const { data: res, error: err } = await getProject(id)
-    if (err) {
-      setError(typeof err === 'string' ? err : err.message || 'Failed to load project')
+    const [projRes, invRes] = await Promise.all([
+      getProject(id),
+      getInvestigations(id),
+    ])
+    if (projRes.error) {
+      setError(typeof projRes.error === 'string' ? projRes.error : projRes.error.message || 'Failed to load project')
     } else {
-      setData(res)
+      setData(projRes.data)
+    }
+    if (invRes.data?.investigations) {
+      setInvestigations(invRes.data.investigations)
     }
     setLoading(false)
   }, [id])
@@ -70,12 +86,174 @@ export default function ProjectView() {
 
   const { project, messages = [], requirements = [], scope_versions = [], change_requests = [] } = data || {}
   const latestScope = scope_versions[0]
+  const reqIssues = detectRequirementIssues(requirements)
+  const groupedReqs = groupRequirementsByCategory(requirements)
+
+  const startEditingReq = (r) => {
+    setEditingReqId(r.id)
+    setEditDraft({
+      description: r.description || '',
+      category: r.category || 'feature',
+      priority: r.priority || 'medium',
+      provenance: r.provenance || 'inferred',
+    })
+  }
+
+  const handleSaveReq = async (reqId) => {
+    if (!editDraft.description.trim()) return
+    setSavingReq(true)
+    const { error: err } = await updateRequirement(id, reqId, {
+      description: editDraft.description.trim(),
+      category: editDraft.category,
+      priority: editDraft.priority,
+      provenance: editDraft.provenance,
+    })
+    setSavingReq(false)
+    if (err) {
+      setError(typeof err === 'string' ? err : err.message)
+      return
+    }
+    setEditingReqId(null)
+    await loadProject()
+  }
+
+  const renderRequirementRow = (r) => {
+    const prov = r.provenance || 'inferred'
+    const nextProv = prov === 'assumed' ? 'confirmed' : prov === 'inferred' ? 'confirmed' : prov === 'confirmed' ? 'client-approved' : 'confirmed'
+    const provColor = prov === 'client-approved' || prov === 'confirmed' ? 'emerald' : prov === 'assumed' ? 'amber' : 'slate'
+    const isFlagged = reqIssues.flaggedIds.has(r.id)
+
+    if (editingReqId === r.id) {
+      return (
+        <li key={r.id} className="py-3 space-y-2.5 bg-surface/50 px-2.5 rounded-sm border border-subtle my-1">
+          <textarea
+            value={editDraft.description}
+            onChange={(e) => setEditDraft((d) => ({ ...d, description: e.target.value }))}
+            rows={2}
+            aria-label="Edit requirement description"
+            className="w-full bg-canvas border border-subtle rounded-sm px-2.5 py-1.5 text-sm text-ink-primary focus:outline-none focus:border-accent"
+          />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <select
+                value={editDraft.category}
+                onChange={(e) => setEditDraft((d) => ({ ...d, category: e.target.value }))}
+                aria-label="Requirement category"
+                className="bg-canvas border border-subtle rounded-sm px-2 py-1 text-ink-primary"
+              >
+                <option value="feature">feature</option>
+                <option value="constraint">constraint</option>
+                <option value="non_functional">non_functional</option>
+                <option value="integration">integration</option>
+                <option value="ui_ux">ui_ux</option>
+                <option value="security">security</option>
+                <option value="open_question">open_question</option>
+              </select>
+              <select
+                value={editDraft.priority}
+                onChange={(e) => setEditDraft((d) => ({ ...d, priority: e.target.value }))}
+                aria-label="Requirement priority"
+                className="bg-canvas border border-subtle rounded-sm px-2 py-1 text-ink-primary"
+              >
+                <option value="high">high</option>
+                <option value="medium">medium</option>
+                <option value="low">low</option>
+              </select>
+              <select
+                value={editDraft.provenance}
+                onChange={(e) => setEditDraft((d) => ({ ...d, provenance: e.target.value }))}
+                aria-label="Requirement provenance"
+                className="bg-canvas border border-subtle rounded-sm px-2 py-1 text-ink-primary"
+              >
+                <option value="confirmed">confirmed</option>
+                <option value="inferred">inferred</option>
+                <option value="assumed">assumed</option>
+                <option value="client-approved">client-approved</option>
+              </select>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <Button size="sm" variant="secondary" onClick={() => setEditingReqId(null)} disabled={savingReq}>
+                <X className="w-3.5 h-3.5" /> Cancel
+              </Button>
+              <Button size="sm" variant="success" onClick={() => handleSaveReq(r.id)} disabled={savingReq || !editDraft.description.trim()}>
+                <Check className="w-3.5 h-3.5" /> Save
+              </Button>
+            </div>
+          </div>
+        </li>
+      )
+    }
+
+    return (
+      <li key={r.id} className={`py-3 flex items-start justify-between gap-4 text-sm ${isFlagged ? 'bg-amber-500/5 px-2 -mx-2 rounded-sm' : ''}`}>
+        <div className="space-y-1">
+          <div>
+            {!groupByCategory && (
+              <span className="font-mono text-[10px] uppercase tracking-widest text-accent-ink mr-2">
+                [{r.category}]
+              </span>
+            )}
+            <span className="text-ink-primary">{r.description}</span>
+          </div>
+          {r.source_quote && (
+            <p className="text-xs text-ink-muted italic">&ldquo;{r.source_quote}&rdquo;</p>
+          )}
+        </div>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            title="Edit requirement"
+            aria-label={`Edit requirement ${r.description}`}
+            onClick={() => startEditingReq(r)}
+            className="p-1 text-ink-muted hover:text-ink-primary rounded-sm hover:bg-surface cursor-pointer"
+          >
+            <Pencil className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            title="Click to update requirement provenance"
+            onClick={async () => {
+              await updateRequirement(id, r.id, { provenance: nextProv })
+              loadProject()
+            }}
+            className="cursor-pointer"
+          >
+            <Badge color={provColor}>{prov}</Badge>
+          </button>
+          <Badge color={r.priority === 'high' ? 'rose' : r.priority === 'medium' ? 'amber' : 'slate'}>
+            {r.priority}
+          </Badge>
+        </div>
+      </li>
+    )
+  }
+
+  const handleRunInvestigation = async (e) => {
+    e.preventDefault()
+    if (!feasibilityQuestion.trim()) return
+    setInvestigating(true)
+    setError(null)
+    const { data: res, error: err } = await runInvestigation(id, {
+      question: feasibilityQuestion.trim(),
+      repository_ref: feasibilityRepo.trim() || undefined,
+    })
+    setInvestigating(false)
+    if (err) {
+      setError(typeof err === 'string' ? err : err.message)
+      return
+    }
+    if (res?.investigation) {
+      setInvestigations((prev) => [res.investigation, ...prev])
+      setFeasibilityQuestion('')
+    }
+  }
 
   const tabs = [
     { id: 'overview', label: 'Overview', icon: LayoutList },
     { id: 'conversation', label: `Clarification (${messages.length})`, icon: MessageSquare },
     { id: 'scope', label: `Scope (${scope_versions.length})`, icon: FileText },
     { id: 'changes', label: `Changes (${change_requests.length})`, icon: AlertTriangle },
+    { id: 'feasibility', label: `Feasibility (${investigations.length})`, icon: SearchCode },
   ]
 
   return (
@@ -150,49 +328,53 @@ export default function ProjectView() {
               <h3 className="font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-primary">
                 Extracted Requirements ({requirements.length})
               </h3>
+              {requirements.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setGroupByCategory((g) => !g)}
+                  className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-ink-muted hover:text-ink-primary px-2 py-1 rounded-sm border border-subtle cursor-pointer"
+                >
+                  <Layers className="w-3 h-3" /> {groupByCategory ? 'Grouped' : 'Flat List'}
+                </button>
+              )}
             </div>
+
+            {(reqIssues.conflicts.length > 0 || reqIssues.duplicates.length > 0) && (
+              <div className="bg-amber-500/10 border border-amber-500/30 rounded-sm p-3 text-xs space-y-1">
+                <p className="font-mono text-[10px] uppercase tracking-widest text-[var(--status-warning)] font-semibold">
+                  Potential Duplicates or Conflicts Detected
+                </p>
+                {reqIssues.conflicts.map((c, idx) => (
+                  <p key={`c-${idx}`} className="text-[var(--status-danger)]">Conflict: {c.reason}</p>
+                ))}
+                {reqIssues.duplicates.map((d, idx) => (
+                  <p key={`d-${idx}`} className="text-[var(--status-warning)]">Duplicate: {d.reason}</p>
+                ))}
+              </div>
+            )}
+
             {requirements.length === 0 ? (
               <p className="text-sm text-ink-muted">
                 No requirements extracted yet. Open the Clarification tab to continue the voice brief.
               </p>
+            ) : groupByCategory ? (
+              <div className="space-y-4">
+                {groupedReqs.map(({ category, items }) => (
+                  <div key={category} className="space-y-1">
+                    <div className="flex items-center justify-between border-b border-subtle pb-1">
+                      <span className="font-mono text-[10px] uppercase tracking-widest text-ink-muted">
+                        {category} ({items.length})
+                      </span>
+                    </div>
+                    <ul className="divide-y divide-subtle">
+                      {items.map(renderRequirementRow)}
+                    </ul>
+                  </div>
+                ))}
+              </div>
             ) : (
               <ul className="divide-y divide-subtle">
-                {requirements.map((r) => {
-                  const prov = r.provenance || 'inferred'
-                  const nextProv = prov === 'assumed' ? 'confirmed' : prov === 'inferred' ? 'confirmed' : prov === 'confirmed' ? 'client-approved' : 'confirmed'
-                  const provColor = prov === 'client-approved' || prov === 'confirmed' ? 'emerald' : prov === 'assumed' ? 'amber' : 'slate'
-                  return (
-                    <li key={r.id} className="py-3 flex items-start justify-between gap-4 text-sm">
-                      <div className="space-y-1">
-                        <div>
-                          <span className="font-mono text-[10px] uppercase tracking-widest text-accent-ink mr-2">
-                            [{r.category}]
-                          </span>
-                          <span className="text-ink-primary">{r.description}</span>
-                        </div>
-                        {r.source_quote && (
-                          <p className="text-xs text-ink-muted italic">&ldquo;{r.source_quote}&rdquo;</p>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <button
-                          type="button"
-                          title="Click to update requirement provenance"
-                          onClick={async () => {
-                            await updateRequirement(id, r.id, { provenance: nextProv })
-                            loadProject()
-                          }}
-                          className="cursor-pointer"
-                        >
-                          <Badge color={provColor}>{prov}</Badge>
-                        </button>
-                        <Badge color={r.priority === 'high' ? 'rose' : r.priority === 'medium' ? 'amber' : 'slate'}>
-                          {r.priority}
-                        </Badge>
-                      </div>
-                    </li>
-                  )
-                })}
+                {requirements.map(renderRequirementRow)}
               </ul>
             )}
           </Card>
@@ -282,6 +464,104 @@ export default function ProjectView() {
           ) : (
             change_requests.map((cr) => <ChangeRequestCard key={cr.id} change={cr} />)
           )}
+        </div>
+      )}
+
+      {activeTab === 'feasibility' && (
+        <div className="space-y-6">
+          <Card className="space-y-4">
+            <h3 className="font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-primary">
+              Technical Feasibility Investigation (Read-Only)
+            </h3>
+            <form onSubmit={handleRunInvestigation} className="space-y-3">
+              <div>
+                <label className="block font-mono text-[10px] uppercase tracking-widest text-ink-muted mb-1">
+                  Technical Question
+                </label>
+                <input
+                  type="text"
+                  value={feasibilityQuestion}
+                  onChange={(e) => setFeasibilityQuestion(e.target.value)}
+                  placeholder="e.g. Can our current Express routes support multi-level approvals?"
+                  className="w-full bg-canvas border border-subtle rounded-sm px-3 py-2 text-sm text-ink-primary focus:outline-none focus:border-accent"
+                />
+              </div>
+              <div>
+                <label className="block font-mono text-[10px] uppercase tracking-widest text-ink-muted mb-1">
+                  Read-Only Repository (Optional — local path or GitHub owner/repo)
+                </label>
+                <input
+                  type="text"
+                  value={feasibilityRepo}
+                  onChange={(e) => setFeasibilityRepo(e.target.value)}
+                  placeholder="e.g. owner/repo or /path/to/repo"
+                  className="w-full bg-canvas border border-subtle rounded-sm px-3 py-2 text-sm font-mono text-ink-primary focus:outline-none focus:border-accent"
+                />
+              </div>
+              <Button type="submit" variant="accent" disabled={investigating || !feasibilityQuestion.trim()}>
+                <SearchCode className="w-4 h-4" /> {investigating ? 'Investigating...' : 'Run Read-Only Investigation'}
+              </Button>
+            </form>
+          </Card>
+
+          {investigations.map((inv) => {
+            const rep = inv.report || {}
+            return (
+              <Card key={inv.id} className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-subtle pb-3">
+                  <div>
+                    <p className="text-sm font-medium text-ink-primary">{inv.question}</p>
+                    {inv.repository_ref && (
+                      <p className="font-mono text-[11px] text-ink-muted mt-0.5">Repo: {inv.repository_ref}</p>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Badge color={rep.repo_connected ? 'emerald' : 'amber'}>
+                      {rep.repo_connected ? 'REPO VERIFIED' : 'GENERAL (NO REPO)'}
+                    </Badge>
+                    <Badge color={rep.conclusion === 'feasible' ? 'emerald' : rep.conclusion === 'not_feasible' ? 'rose' : 'amber'}>
+                      {(rep.conclusion || 'unclear').replace(/_/g, ' ').toUpperCase()}
+                    </Badge>
+                  </div>
+                </div>
+
+                <p className="text-sm text-ink-primary leading-relaxed">{rep.summary}</p>
+
+                {(rep.verified_findings || []).length > 0 && (
+                  <div className="space-y-2">
+                    <h4 className="font-mono text-[10px] uppercase tracking-widest text-[var(--status-success)]">
+                      Verified Code Evidence
+                    </h4>
+                    <ul className="space-y-2">
+                      {rep.verified_findings.map((f, idx) => (
+                        <li key={idx} className="bg-canvas border border-subtle rounded-sm p-2.5 text-xs space-y-1">
+                          <p className="font-medium text-ink-primary">{f.claim}</p>
+                          <p className="font-mono text-[11px] text-ink-muted">
+                            {f.file_path}:{f.start_line}–{f.end_line}
+                          </p>
+                          {f.snippet && (
+                            <pre className="font-mono text-[11px] bg-surface p-2 rounded-sm overflow-x-auto text-ink-primary">
+                              {f.snippet}
+                            </pre>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {((rep.assumptions || []).length > 0 || (rep.unknowns || []).length > 0) && (
+                  <div className="bg-amber-500/10 border border-amber-500/25 rounded-sm p-3 text-xs space-y-1">
+                    <h4 className="font-mono text-[10px] uppercase tracking-widest text-[var(--status-warning)]">
+                      Assumptions &amp; Unknowns
+                    </h4>
+                    {(rep.assumptions || []).map((a, i) => <p key={`a-${i}`} className="text-[var(--status-warning)]">• {a}</p>)}
+                    {(rep.unknowns || []).map((u, i) => <p key={`u-${i}`} className="text-[var(--status-warning)]">? {u}</p>)}
+                  </div>
+                )}
+              </Card>
+            )
+          })}
         </div>
       )}
     </div>
