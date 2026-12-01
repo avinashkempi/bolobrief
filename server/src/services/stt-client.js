@@ -12,10 +12,66 @@ export function getActiveSttInfo() {
   return { provider, model };
 }
 
-function toWhisperLanguage(language) {
+const LANGUAGE_NAME_TO_CODE = {
+  english: 'en',
+  kannada: 'kn',
+  hindi: 'hi',
+  tamil: 'ta',
+  telugu: 'te',
+  marathi: 'mr',
+  bengali: 'bn',
+  gujarati: 'gu',
+  malayalam: 'ml',
+  punjabi: 'pa',
+  urdu: 'ur',
+  assamese: 'as',
+  nepali: 'ne',
+  sanskrit: 'sa',
+  sindhi: 'sd',
+};
+
+const CODE_TO_APP_LOCALE = {
+  en: 'en-IN',
+  kn: 'kn-IN',
+  hi: 'hi-IN',
+  ta: 'ta-IN',
+  te: 'te-IN',
+  mr: 'mr-IN',
+};
+
+// Groq Whisper supported ISO-639-1/2 language codes
+const GROQ_SUPPORTED_LANGUAGES = new Set([
+  'ka', 'lb', 'tt', 'haw', 'jv', 'ms', 'is', 'sq', 'sw', 'yo', 'sa', 'ln',
+  'ru', 'uk', 'mi', 'te', 'su', 'en', 'bs', 'as', 'ja', 'lt', 'fa', 'sl',
+  'mr', 'pa', 'ar', 'sv', 'gl', 'so', 'tg', 'tl', 'de', 'id', 'no', 'kn',
+  'kk', 'mt', 'my', 'es', 'it', 'vi', 'da', 'ur', 'sr', 'eu', 'km', 'fr',
+  'pt', 'hi', 'el', 'az', 'be', 'am', 'fo', 'bg', 'bn', 'gu', 'bo', 'yue',
+  'ko', 'hu', 'sn', 'pl', 'ca', 'la', 'lv', 'tr', 'sk', 'mk', 'hy', 'mg',
+  'ba', 'fi', 'ml', 'br', 'af', 'ht', 'ps', 'tk', 'ha', 'nl', 'th', 'cy',
+  'et', 'ne', 'si', 'sd', 'yi', 'zh', 'cs', 'ro', 'hr', 'mn', 'lo', 'uz',
+  'nn', 'he', 'ta', 'oc',
+]);
+
+export function toWhisperLanguage(language) {
   if (!language || language === 'auto') return null;
-  // Groq Whisper expects ISO-639-1 (e.g. 'en', 'hi', 'kn', 'ta', 'te', 'mr')
-  return language.split('-')[0].toLowerCase();
+  const raw = String(language).trim().toLowerCase();
+  if (!raw || raw === 'auto') return null;
+
+  const base = raw.split(/[-_]/)[0];
+  const code = LANGUAGE_NAME_TO_CODE[raw] || LANGUAGE_NAME_TO_CODE[base] || base;
+  return GROQ_SUPPORTED_LANGUAGES.has(code) ? code : null;
+}
+
+export function normalizeDetectedLanguage(detected, requestedLanguage) {
+  const detectedCode = toWhisperLanguage(detected);
+  if (!detectedCode) return requestedLanguage;
+
+  const requestedCode = toWhisperLanguage(requestedLanguage);
+  if (requestedCode && detectedCode === requestedCode) {
+    return requestedLanguage;
+  }
+
+  return CODE_TO_APP_LOCALE[detectedCode] || detectedCode;
 }
 
 async function transcribeWithGroq(filePath, language) {
@@ -50,7 +106,7 @@ async function transcribeWithGroq(filePath, language) {
     return {
       success: true,
       text: data.text || '',
-      language: data.language || language,
+      language: normalizeDetectedLanguage(data.language, language),
       confidence: null,
     };
   } catch (err) {
