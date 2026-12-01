@@ -5,7 +5,7 @@ const AppContext = createContext(null)
 
 export function AppProvider({ children }) {
   const [language, setLanguageState] = useState('en-IN')
-  const [ttsProvider, setTtsProviderState] = useState('dhvaani')
+  const [ttsProvider, setTtsProviderState] = useState('auto')
   const [demoMode, setDemoMode] = useState(false)
   const [demoBannerDismissed, setDemoBannerDismissed] = useState(false)
   const [serviceStatus, setServiceStatus] = useState({
@@ -19,7 +19,7 @@ export function AppProvider({ children }) {
     const { data } = await getSettings()
     if (data) {
       setLanguageState(data.preferences?.language || 'en-IN')
-      setTtsProviderState(data.preferences?.tts_provider || 'dhvaani')
+      setTtsProviderState(data.preferences?.tts_provider || 'auto')
       setServiceStatus(data.services || { ollama: false, stt: false, tts: false })
       setDemoMode(Boolean(data.demo_active))
     }

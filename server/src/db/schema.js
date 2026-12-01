@@ -84,7 +84,7 @@ export function initDatabase() {
     CREATE TABLE IF NOT EXISTS user_preferences (
       id TEXT PRIMARY KEY DEFAULT 'default',
       language TEXT DEFAULT 'en-IN',
-      tts_provider TEXT DEFAULT 'dhvaani',
+      tts_provider TEXT DEFAULT 'auto',
       voice_reference_path TEXT,
       voice_consent INTEGER DEFAULT 0,
       demo_mode INTEGER DEFAULT 0,

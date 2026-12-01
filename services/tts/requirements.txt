@@ -1,6 +1,7 @@
 fastapi>=0.115.0
 uvicorn>=0.34.0
 python-multipart>=0.0.20
+edge-tts>=6.1.12
 torch>=2.0.0
 torchaudio>=2.0.0
 transformers>=4.50.0

@@ -1,7 +1,8 @@
 import { Volume2, RotateCcw, Loader2, AlertCircle } from 'lucide-react'
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { synthesizeSpeech } from '../../api/settings.js'
 import { useApp } from '../../contexts/AppContext.jsx'
+import { findBrowserVoice, waitForBrowserVoices } from '../../utils/voiceSupport.js'
 
 export function AudioPlayer({ text, language = 'en-IN' }) {
   const { ttsProvider } = useApp()
@@ -11,16 +12,37 @@ export function AudioPlayer({ text, language = 'en-IN' }) {
   const [error, setError] = useState(null)
   const audioRef = useRef(null)
 
+  useEffect(() => {
+    return () => {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel()
+      }
+      if (audioUrl) {
+        URL.revokeObjectURL(audioUrl)
+      }
+    }
+  }, [audioUrl])
+
   if (ttsProvider === 'none') return null
 
-  const playBrowserSpeech = () => {
+  const playBrowserSpeech = async (requireLanguageMatch = false) => {
     if (!('speechSynthesis' in window)) {
-      setError('Browser TTS unsupported')
       return false
     }
+
+    const voices = await waitForBrowserVoices()
+    const matchedVoice = findBrowserVoice(language, voices)
+    if (requireLanguageMatch && !matchedVoice) {
+      return false
+    }
+
     window.speechSynthesis.cancel()
     const utter = new SpeechSynthesisUtterance(text)
     utter.lang = language === 'auto' ? 'en-IN' : language
+    if (matchedVoice) {
+      utter.voice = matchedVoice
+      utter.lang = matchedVoice.lang
+    }
     utter.onstart = () => setPlaying(true)
     utter.onend = () => setPlaying(false)
     utter.onerror = () => setPlaying(false)
@@ -32,8 +54,16 @@ export function AudioPlayer({ text, language = 'en-IN' }) {
     setError(null)
 
     if (ttsProvider === 'browser') {
-      playBrowserSpeech()
+      const ok = await playBrowserSpeech(false)
+      if (!ok) setError('Browser TTS unsupported')
       return
+    }
+
+    // Auto mode: use browser Indian-language voice immediately if available,
+    // otherwise fall back to backend Indian-language TTS service.
+    if (ttsProvider === 'auto') {
+      const playedInBrowser = await playBrowserSpeech(true)
+      if (playedInBrowser) return
     }
 
     if (audioUrl && audioRef.current) {
@@ -48,8 +78,9 @@ export function AudioPlayer({ text, language = 'en-IN' }) {
     setLoading(false)
 
     if (err || !(data instanceof Blob)) {
-      // Fallback to browser SpeechSynthesis if DhVaani is offline
-      if (!playBrowserSpeech()) {
+      // Fallback to browser SpeechSynthesis if backend TTS is offline
+      const ok = await playBrowserSpeech(false)
+      if (!ok) {
         setError('TTS offline')
       }
       return

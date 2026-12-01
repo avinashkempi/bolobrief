@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Trash2, RefreshCw, CheckCircle2, XCircle, Upload } from 'lucide-react'
 import { useApp } from '../contexts/AppContext.jsx'
 import { clearAllData, uploadVoiceReference } from '../api/settings.js'
 import { LanguageSelector } from '../components/common/LanguageSelector.jsx'
 import { Card } from '../components/common/Card.jsx'
 import { Button } from '../components/common/Button.jsx'
+import { findBrowserVoice, waitForBrowserVoices } from '../utils/voiceSupport.js'
 
 export default function Settings() {
   const {
@@ -25,6 +26,17 @@ export default function Settings() {
   const [voiceMsg, setVoiceMsg] = useState('')
   const [clearing, setClearing] = useState(false)
   const [clearedMsg, setClearedMsg] = useState('')
+  const [browserVoiceName, setBrowserVoiceName] = useState(null)
+
+  useEffect(() => {
+    let active = true
+    waitForBrowserVoices().then((voices) => {
+      if (!active) return
+      const match = findBrowserVoice(language, voices)
+      setBrowserVoiceName(match ? `${match.name} (${match.lang})` : null)
+    })
+    return () => { active = false }
+  }, [language])
 
   const handleUploadVoice = async (e) => {
     e.preventDefault()
@@ -86,16 +98,20 @@ export default function Settings() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-3 border-t border-slate-100">
           <div>
             <p className="text-sm font-medium text-slate-800">Text-to-Speech Provider</p>
-            <p className="text-xs text-slate-500">DhVaani 0.5 supports 27 Indian languages; browser fallback is always available.</p>
+            <p className="text-xs text-slate-500">
+              {browserVoiceName
+                ? `Browser voice ready for ${language}: ${browserVoiceName}. Falls back to Indian TTS backend if needed.`
+                : `No native browser voice found for ${language}; Auto mode will use the Indian TTS backend.`}
+            </p>
           </div>
           <select
             value={ttsProvider}
             onChange={(e) => setTtsProvider(e.target.value)}
             className="bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-sm text-slate-700"
           >
-            <option value="browser">Browser Default (Web Speech)</option>
-            <option value="dhvaani">DhVaani 0.5 (Indian Languages)</option>
-            <option value="phonon">Phonon (English)</option>
+            <option value="auto">Auto (Browser First, Indian TTS Fallback)</option>
+            <option value="browser">Browser Only (Web Speech)</option>
+            <option value="dhvaani">Backend Indian TTS (Edge / DhVaani)</option>
             <option value="none">Text Only (Disabled)</option>
           </select>
         </div>

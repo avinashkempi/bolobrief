@@ -8,7 +8,7 @@ import config from '../utils/config.js';
  */
 export function getActiveSttInfo() {
   const provider = config.stt.provider === 'groq' ? 'groq' : 'local';
-  const model = provider === 'groq' ? config.groq.sttModel : 'SraVaani 1.0';
+  const model = provider === 'groq' ? config.groq.sttModel : 'faster-whisper / SraVaani';
   return { provider, model };
 }
 

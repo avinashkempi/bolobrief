@@ -45,10 +45,60 @@ MODEL_PATH: str = os.getenv(
     "MODEL_PATH",
     str(_DEFAULT_LOCAL_MODEL) if _DEFAULT_LOCAL_MODEL.is_dir() else "ARTPARK-IISc/DhVaani-0.5",
 )
+TTS_BACKEND: str = os.getenv("TTS_BACKEND", "auto").strip().lower()
 DEVICE: str = os.getenv("DEVICE", "cpu")
 DEFAULT_REFERENCE_WAV: str | None = os.getenv("DEFAULT_REFERENCE_WAV")
 DEFAULT_REFERENCE_TEXT: str | None = os.getenv("DEFAULT_REFERENCE_TEXT")
 OUTPUT_DIR: Path = Path(os.getenv("TTS_OUTPUT_DIR", tempfile.gettempdir())) / "bolobrief_tts"
+
+# Fast Indian-language neural voices via edge-tts
+_EDGE_VOICE_MAP: dict[str, str] = {
+    "en-in": "en-IN-NeerjaNeural",
+    "kn-in": "kn-IN-SapnaNeural",
+    "hi-in": "hi-IN-SwaraNeural",
+    "ta-in": "ta-IN-PallaviNeural",
+    "te-in": "te-IN-ShrutiNeural",
+    "mr-in": "mr-IN-AarohiNeural",
+    "bn-in": "bn-IN-TanishaaNeural",
+    "gu-in": "gu-IN-DhwaniNeural",
+    "ml-in": "ml-IN-SobhanaNeural",
+    "pa-in": "pa-IN-OjasNeural",
+    "en": "en-IN-NeerjaNeural",
+    "kn": "kn-IN-SapnaNeural",
+    "hi": "hi-IN-SwaraNeural",
+    "ta": "ta-IN-PallaviNeural",
+    "te": "te-IN-ShrutiNeural",
+    "mr": "mr-IN-AarohiNeural",
+    "bn": "bn-IN-TanishaaNeural",
+    "gu": "gu-IN-DhwaniNeural",
+    "ml": "ml-IN-SobhanaNeural",
+    "pa": "pa-IN-OjasNeural",
+}
+
+
+def _resolve_edge_voice(language: str) -> str:
+    norm = (language or "en-IN").strip().lower()
+    if norm == "auto":
+        return "en-IN-NeerjaNeural"
+    if norm in _EDGE_VOICE_MAP:
+        return _EDGE_VOICE_MAP[norm]
+    base = norm.split("-")[0].split("_")[0]
+    return _EDGE_VOICE_MAP.get(base, "en-IN-NeerjaNeural")
+
+
+async def _synthesize_edge(text: str, language: str) -> bytes:
+    """Synthesize speech using edge-tts for fast Indian-language neural voices."""
+    import edge_tts  # type: ignore[import-untyped]
+
+    voice = _resolve_edge_voice(language)
+    communicate = edge_tts.Communicate(text, voice)
+    chunks: list[bytes] = []
+    async for chunk in communicate.stream():
+        if chunk.get("type") == "audio":
+            chunks.append(chunk["data"])
+    if not chunks:
+        raise RuntimeError("edge-tts returned no audio chunks")
+    return b"".join(chunks)
 
 # ---------------------------------------------------------------------------
 # Logging
@@ -267,8 +317,9 @@ async def health():
     """Return service health and model readiness status."""
     return {
         "status": "ok",
+        "backend": TTS_BACKEND,
         "model_loaded": _model is not None,
-        "model_name": "DhVaani-0.5",
+        "model_name": "DhVaani-0.5" if TTS_BACKEND == "dhvaani" else f"edge-tts ({TTS_BACKEND})",
         "sampling_rate": _sampling_rate,
     }
 
@@ -277,10 +328,36 @@ async def health():
 async def synthesize(req: SynthesizeRequest):
     """Synthesize speech from text.
 
-    Returns audio/wav by default.  Set ``output_format=json`` to get a JSON
-    response with base64-encoded audio instead.
+    Uses fast Indian-language neural TTS (edge-tts) by default when no custom
+    voice-cloning reference audio is provided, and falls back to DhVaani-0.5.
     """
-    # --- Ensure model is loaded -------------------------------------------
+    use_edge = (
+        TTS_BACKEND in ("auto", "edge")
+        and not req.reference_audio
+    )
+    if use_edge:
+        try:
+            t0 = time.perf_counter()
+            mp3_bytes = await _synthesize_edge(req.text, req.language)
+            logger.info(
+                "edge-tts synthesis done in %.2f s (lang=%s, bytes=%d)",
+                time.perf_counter() - t0,
+                req.language,
+                len(mp3_bytes),
+            )
+            if req.output_format == "json":
+                return {
+                    "audio_base64": base64.b64encode(mp3_bytes).decode("ascii"),
+                    "content_type": "audio/mpeg",
+                    "backend": "edge-tts",
+                }
+            return Response(content=mp3_bytes, media_type="audio/mpeg")
+        except Exception as exc:
+            if TTS_BACKEND == "edge":
+                raise HTTPException(status_code=503, detail=f"edge-tts failed: {exc}")
+            logger.warning("edge-tts failed (%s); falling back to DhVaani-0.5", exc)
+
+    # --- Ensure DhVaani model is loaded -----------------------------------
     try:
         model = _load_model()
     except Exception:
