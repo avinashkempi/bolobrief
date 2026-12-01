@@ -78,12 +78,15 @@ async function generateScopeForProject(req, res, next) {
     } else {
       const prompt = buildScopePrompt(project, requirements, messages);
       const aiRes = await callOllamaWithRetry(prompt);
-      if (aiRes.success && aiRes.parsed) {
-        scopeContent = aiRes.parsed;
-      } else {
-        scopeContent = demo.getDemoScope(requirements);
-        isDemo = true;
+      if (!aiRes.success || !aiRes.parsed) {
+        return res.status(502).json({
+          error: {
+            message: aiRes.error || 'LLM scope generation failed',
+            code: 'LLM_ERROR',
+          },
+        });
       }
+      scopeContent = aiRes.parsed;
     }
 
     const maxRow = db.prepare('SELECT MAX(version) AS maxVer FROM scope_versions WHERE project_id = ?').get(project.id);

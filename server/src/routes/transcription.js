@@ -68,18 +68,17 @@ async function handleTranscribe(req, res, next) {
       const demoRes = demo.getDemoTranscription(language, context);
       return res.json({
         ...demoRes,
-        demo: false,
+        demo: true,
       });
     }
 
     const result = await sttClient.transcribe(filePath, language);
     if (!result.success) {
-      const demoRes = demo.getDemoTranscription(language, context);
-      return res.json({
-        ...demoRes,
-        demo: true,
-        stt_error: result.error,
-        notice: 'SraVaani STT service returned an error — falling back to sample transcript.',
+      return res.status(502).json({
+        error: {
+          message: result.error || 'Speech-to-text service failed',
+          code: 'STT_ERROR',
+        },
       });
     }
 

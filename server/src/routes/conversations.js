@@ -87,12 +87,15 @@ router.post('/', requireParam('projectId'), async (req, res, next) => {
       } else {
         const prompt = buildExtractionPrompt(text, language);
         const aiRes = await callOllamaWithRetry(prompt);
-        if (aiRes.success && aiRes.parsed) {
-          extraction = aiRes.parsed;
-        } else {
-          extraction = demo.getDemoExtraction(text);
-          isDemo = true;
+        if (!aiRes.success || !aiRes.parsed) {
+          return res.status(502).json({
+            error: {
+              message: aiRes.error || 'LLM requirement extraction failed',
+              code: 'LLM_ERROR',
+            },
+          });
         }
+        extraction = aiRes.parsed;
       }
 
       extractedData = extraction;
@@ -141,12 +144,15 @@ router.post('/', requireParam('projectId'), async (req, res, next) => {
       } else {
         const prompt = buildClarificationPrompt(history, existingReqs, language);
         const aiRes = await callOllamaWithRetry(prompt);
-        if (aiRes.success && aiRes.parsed) {
-          clarification = aiRes.parsed;
-        } else {
-          clarification = demo.getDemoFollowUp(history);
-          isDemo = true;
+        if (!aiRes.success || !aiRes.parsed) {
+          return res.status(502).json({
+            error: {
+              message: aiRes.error || 'LLM clarification failed',
+              code: 'LLM_ERROR',
+            },
+          });
         }
+        clarification = aiRes.parsed;
       }
 
       extractedData = clarification;

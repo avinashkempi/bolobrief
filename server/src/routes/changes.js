@@ -67,12 +67,15 @@ router.post('/analyze', requireParam('projectId'), async (req, res, next) => {
     } else {
       const prompt = buildComparisonPrompt(requestText, scopeContent);
       const aiRes = await callOllamaWithRetry(prompt);
-      if (aiRes.success && aiRes.parsed) {
-        comparison = aiRes.parsed;
-      } else {
-        comparison = demo.getDemoComparison(requestText, scopeContent);
-        isDemo = true;
+      if (!aiRes.success || !aiRes.parsed) {
+        return res.status(502).json({
+          error: {
+            message: aiRes.error || 'LLM change analysis failed',
+            code: 'LLM_ERROR',
+          },
+        });
       }
+      comparison = aiRes.parsed;
     }
 
     // Persist the change request immediately so it can be approved/rejected

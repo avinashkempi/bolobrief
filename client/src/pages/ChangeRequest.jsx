@@ -62,12 +62,18 @@ export default function ChangeRequest() {
 
     const run = async () => {
       setProcessingAudio(true)
-      const { data } = await transcribeAudio(audioBlob, project?.language || 'en-IN', 'change_request')
+      setError(null)
+      const { data, error: err } = await transcribeAudio(audioBlob, project?.language || 'en-IN', 'change_request')
       if (cancelled) return
       setProcessingAudio(false)
+      if (err) {
+        setError(typeof err === 'string' ? err : err.message || 'Transcription failed')
+        setStep('review')
+        return
+      }
       if (data?.text) {
         setRequestText(data.text)
-        setIsDemo(false)
+        setIsDemo(Boolean(data.demo))
       }
       setStep('review')
     }

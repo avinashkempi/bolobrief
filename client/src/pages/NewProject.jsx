@@ -57,8 +57,8 @@ export default function NewProject() {
 
       setTranscript(data?.text || '')
       setDetectedLang(data?.language || language)
-      setIsDemoTranscript(false)
-      setDemoNotice(null)
+      setIsDemoTranscript(Boolean(data?.demo))
+      setDemoNotice(data?.notice || null)
       setStep('review')
     }
 
