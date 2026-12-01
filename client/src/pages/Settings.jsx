@@ -14,6 +14,7 @@ export default function Settings() {
     ttsProvider,
     setTtsProvider,
     serviceStatus,
+    serviceDetails,
     refreshStatus,
   } = useApp()
 
@@ -82,9 +83,21 @@ export default function Settings() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 border border-subtle rounded-sm divide-y sm:divide-y-0 sm:divide-x divide-subtle text-xs">
-          <StatusItem name="LLM Engine (Groq / Ollama)" ok={serviceStatus.ollama} />
-          <StatusItem name="Speech-to-Text (SraVaani)" ok={serviceStatus.stt} />
-          <StatusItem name="Voice TTS (DhVaani 0.5)" ok={serviceStatus.tts} />
+          <StatusItem
+            name={`LLM (${serviceDetails?.llm?.model || 'qwen3.5:9b'})`}
+            ok={serviceStatus.ollama}
+            mode={serviceDetails?.llm?.mode}
+          />
+          <StatusItem
+            name={`STT (${serviceDetails?.stt?.model || 'faster-whisper'})`}
+            ok={serviceStatus.stt}
+            mode={serviceDetails?.stt?.mode}
+          />
+          <StatusItem
+            name={`TTS (${serviceDetails?.tts?.model || 'edge-tts / DhVaani'})`}
+            ok={serviceStatus.tts}
+            mode={serviceDetails?.tts?.mode}
+          />
         </div>
       </Card>
 
@@ -189,13 +202,19 @@ export default function Settings() {
   )
 }
 
-function StatusItem({ name, ok }) {
+function StatusItem({ name, ok, mode }) {
+  const label =
+    mode === 'external' ? 'CLOUD'
+      : mode === 'local' ? 'LOCAL'
+        : mode === 'demo' ? 'DEMO'
+          : mode === 'browser-fallback' ? 'FALLBACK'
+            : ok ? 'ONLINE' : 'STANDBY'
   return (
-    <div className="flex items-center justify-between p-3.5 bg-canvas">
-      <span className="font-medium text-ink-primary">{name}</span>
-      <span className={`font-mono text-[11px] inline-flex items-center gap-1.5 ${ok ? 'text-[var(--status-success)]' : 'text-ink-muted'}`}>
+    <div className="flex items-center justify-between p-3.5 bg-canvas gap-2">
+      <span className="font-medium text-ink-primary truncate">{name}</span>
+      <span className={`font-mono text-[11px] inline-flex items-center gap-1.5 shrink-0 ${ok ? 'text-[var(--status-success)]' : 'text-ink-muted'}`}>
         <span className={`w-1.5 h-1.5 rounded-full ${ok ? 'bg-[var(--status-success)]' : 'bg-[var(--status-warning)]'}`} />
-        {ok ? 'ONLINE' : 'STANDBY'}
+        {label}
       </span>
     </div>
   )

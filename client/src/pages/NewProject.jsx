@@ -25,7 +25,12 @@ export default function NewProject() {
   const [demoNotice, setDemoNotice] = useState(null)
   const [processingAudio, setProcessingAudio] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [criticalConfirmed, setCriticalConfirmed] = useState(false)
   const [error, setError] = useState(null)
+
+  const criticalMatches = (transcript.match(/(?:₹|rs\.?|inr|rupees|\$|usd|lakhs?|crores?)\s*[\d,.]+|\b\d+\s*(?:days?|weeks?|months?|skus?|users?|pages?)\b/gi) || [])
+    .map((m) => m.trim())
+    .filter((v, i, arr) => arr.indexOf(v) === i)
 
   const {
     isRecording,
@@ -68,6 +73,10 @@ export default function NewProject() {
 
   const handleConfirmTranscript = async () => {
     if (!transcript.trim()) return
+    if (criticalMatches.length > 0 && !criticalConfirmed) {
+      setError('Please confirm the detected budget, deadline, or quantity values before analyzing.')
+      return
+    }
     setSubmitting(true)
     setError(null)
 
@@ -198,13 +207,34 @@ export default function NewProject() {
         <>
           <TranscriptEditor
             value={transcript}
-            onChange={setTranscript}
+            onChange={(val) => {
+              setTranscript(val)
+              setCriticalConfirmed(false)
+            }}
             language={detectedLang || language}
             isDemo={isDemoTranscript}
             onConfirm={handleConfirmTranscript}
             onReRecord={handleReRecord}
             loading={submitting}
           />
+          {criticalMatches.length > 0 && (
+            <Card className="bg-surface/60 border-subtle" padding="p-4">
+              <label className="flex items-start gap-2.5 text-xs text-ink-primary cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={criticalConfirmed}
+                  onChange={(e) => setCriticalConfirmed(e.target.checked)}
+                  className="mt-0.5 w-4 h-4 accent-accent"
+                />
+                <span>
+                  <strong className="font-mono uppercase tracking-wider text-[11px] text-[var(--status-warning)] mr-1.5">
+                    Verify Critical Values:
+                  </strong>
+                  Detected <span className="font-mono">{criticalMatches.join(', ')}</span>. Confirm these numbers are accurate before AI extraction.
+                </span>
+              </label>
+            </Card>
+          )}
           {submitting && (
             <Card>
               <LoadingSpinner label="Extracting requirements & opening clarification..." />

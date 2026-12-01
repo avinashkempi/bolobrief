@@ -174,12 +174,14 @@ export async function transcribe(filePath, language = 'auto') {
 }
 
 /**
- * Check if the configured STT provider is available.
+ * Check if the configured STT provider is available and return active backend/model details.
+ * @returns {Promise<{available:boolean, provider:'groq'|'local', model:string}>}
  */
-export async function isAvailable() {
-  const { provider } = getActiveSttInfo();
+export async function getStatus() {
+  const { provider, model } = getActiveSttInfo();
   if (provider === 'groq') {
-    return Boolean(config.groq.apiKey && config.groq.apiKey.trim());
+    const available = Boolean(config.groq.apiKey && config.groq.apiKey.trim());
+    return { available, provider: 'groq', model };
   }
 
   try {
@@ -187,8 +189,24 @@ export async function isAvailable() {
     const timer = setTimeout(() => controller.abort(), 5000);
     const res = await fetch(`${config.stt.url}/health`, { signal: controller.signal });
     clearTimeout(timer);
-    return res.ok;
+    if (!res.ok) {
+      return { available: false, provider: 'local', model };
+    }
+    const data = await res.json().catch(() => ({}));
+    return {
+      available: true,
+      provider: data.backend || 'local',
+      model: data.model_name || model,
+    };
   } catch {
-    return false;
+    return { available: false, provider: 'local', model };
   }
+}
+
+/**
+ * Check if the configured STT provider is available.
+ */
+export async function isAvailable() {
+  const status = await getStatus();
+  return status.available;
 }

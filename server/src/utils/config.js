@@ -39,9 +39,9 @@ const config = {
     timeoutMs: parseInt(process.env.OLLAMA_TIMEOUT_MS, 10) || 120_000,
   },
 
-  // Speech-to-Text ('local' SraVaani | 'groq' Whisper)
+  // Speech-to-Text ('local' SraVaani/faster-whisper | 'groq' Whisper) — independent of LLM_PROVIDER
   stt: {
-    provider: (process.env.STT_PROVIDER || process.env.LLM_PROVIDER || 'local').toLowerCase(),
+    provider: (process.env.STT_PROVIDER || 'local').toLowerCase(),
     url: process.env.STT_URL || 'http://localhost:8001',
     timeoutMs: parseInt(process.env.STT_TIMEOUT_MS, 10) || 60_000,
   },
@@ -55,9 +55,14 @@ const config = {
   // Demo mode: 'auto' | 'on' | 'off'
   demoMode: process.env.DEMO_MODE || 'auto',
 
-  // Paths
+  // Paths & Uploads
   uploadDir: resolve(process.env.UPLOAD_DIR || './uploads'),
+  maxUploadSizeBytes: parseInt(process.env.MAX_UPLOAD_SIZE, 10) || 25 * 1024 * 1024,
   dbPath: resolve(process.env.DB_PATH || './data/bolobrief.db'),
+  corsOrigins: (process.env.CORS_ORIGIN || 'http://localhost:5173,http://127.0.0.1:5173')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean),
 };
 
 export default config;

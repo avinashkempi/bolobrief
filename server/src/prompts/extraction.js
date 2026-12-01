@@ -34,7 +34,9 @@ IMPORTANT RULES:
     {
       "name": "Feature Name",
       "description": "Concise description",
-      "priority": "high | medium | low"
+      "priority": "high | medium | low",
+      "provenance": "confirmed | inferred | assumed",
+      "source_quote": "Short quote from transcript if explicitly stated"
     }
   ],
   "constraints": {

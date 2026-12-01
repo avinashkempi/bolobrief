@@ -46,7 +46,7 @@ export default function ChangeRequest() {
       setError(typeof err === 'string' ? err : err.message)
     } else if (data) {
       setProject(data.project)
-      const approved = (data.scope_versions || []).find((s) => s.status === 'approved') || data.scope_versions?.[0]
+      const approved = (data.scope_versions || []).find((s) => s.status === 'approved')
       setApprovedScope(approved || null)
     }
     setLoading(false)

@@ -55,6 +55,10 @@ export function initDatabase() {
       description TEXT NOT NULL,
       priority TEXT DEFAULT 'medium',
       status TEXT DEFAULT 'identified',
+      provenance TEXT DEFAULT 'inferred' CHECK(provenance IN ('confirmed','inferred','assumed','client-approved')),
+      source_quote TEXT,
+      critical_value_type TEXT,
+      confirmed_at TEXT,
       source_message_id TEXT REFERENCES messages(id),
       created_at TEXT DEFAULT (datetime('now'))
     );
@@ -65,6 +69,10 @@ export function initDatabase() {
       version INTEGER NOT NULL,
       content TEXT NOT NULL,
       status TEXT DEFAULT 'draft' CHECK(status IN ('draft','approved','superseded')),
+      parent_version_id TEXT,
+      approved_by TEXT,
+      change_request_id TEXT,
+      critical_values_confirmed INTEGER DEFAULT 0,
       approved_at TEXT,
       created_at TEXT DEFAULT (datetime('now')),
       UNIQUE(project_id, version)
@@ -74,10 +82,12 @@ export function initDatabase() {
       id TEXT PRIMARY KEY,
       project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
       scope_version_id TEXT NOT NULL REFERENCES scope_versions(id),
+      baseline_scope_version_id TEXT REFERENCES scope_versions(id),
       original_text TEXT NOT NULL,
       analysis TEXT NOT NULL,
       change_document TEXT,
       status TEXT DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')),
+      decided_at TEXT,
       created_at TEXT DEFAULT (datetime('now'))
     );
 
@@ -93,11 +103,26 @@ export function initDatabase() {
     );
   `);
 
-  // Ensure voice_reference_text column exists for custom DhVaani voice cloning
-  try {
-    db.exec('ALTER TABLE user_preferences ADD COLUMN voice_reference_text TEXT');
-  } catch {
-    // Column already exists
+  // Safe schema migrations for existing SQLite databases
+  const migrations = [
+    'ALTER TABLE user_preferences ADD COLUMN voice_reference_text TEXT',
+    "ALTER TABLE requirements ADD COLUMN provenance TEXT DEFAULT 'inferred'",
+    'ALTER TABLE requirements ADD COLUMN source_quote TEXT',
+    'ALTER TABLE requirements ADD COLUMN critical_value_type TEXT',
+    'ALTER TABLE requirements ADD COLUMN confirmed_at TEXT',
+    'ALTER TABLE scope_versions ADD COLUMN parent_version_id TEXT',
+    'ALTER TABLE scope_versions ADD COLUMN approved_by TEXT',
+    'ALTER TABLE scope_versions ADD COLUMN change_request_id TEXT',
+    'ALTER TABLE scope_versions ADD COLUMN critical_values_confirmed INTEGER DEFAULT 0',
+    'ALTER TABLE change_requests ADD COLUMN baseline_scope_version_id TEXT',
+    'ALTER TABLE change_requests ADD COLUMN decided_at TEXT',
+  ];
+  for (const sql of migrations) {
+    try {
+      db.exec(sql);
+    } catch {
+      // Column already exists
+    }
   }
 
   // Seed default user preferences row if missing

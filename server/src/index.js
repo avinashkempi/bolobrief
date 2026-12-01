@@ -1,6 +1,6 @@
 import express from 'express';
 import cors from 'cors';
-import { mkdirSync } from 'fs';
+import { mkdirSync, unlinkSync } from 'fs';
 import config from './utils/config.js';
 import { initDatabase, getDb, closeDatabase } from './db/schema.js';
 import { seedDemoData } from './db/seed.js';
@@ -23,9 +23,18 @@ export function createApp() {
   mkdirSync(config.uploadDir, { recursive: true });
   initDatabase();
 
-  app.use(cors());
+  app.use(cors({
+    origin(origin, callback) {
+      if (!origin || config.corsOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      const err = new Error('Origin not allowed by CORS');
+      err.status = 403;
+      err.code = 'CORS_FORBIDDEN';
+      return callback(err);
+    },
+  }));
   app.use(express.json({ limit: '10mb' }));
-  app.use('/uploads', express.static(config.uploadDir));
 
   // Health endpoint
   app.get('/api/health', async (_req, res) => {
@@ -37,14 +46,37 @@ export function createApp() {
         stt: services.stt,
         tts: services.tts,
       },
+      details: services.details,
       demo_mode: isDemoModeForced() || !services.ollama,
     });
   });
 
-  // Delete all local project data (privacy requirement)
-  app.delete('/api/data', (_req, res, next) => {
+  // Delete all local project data (privacy requirement — requires explicit confirmation)
+  app.delete('/api/data', (req, res, next) => {
     try {
+      const confirmed =
+        req.headers['x-confirm-delete'] === 'DELETE_ALL_DATA' ||
+        req.body?.confirm === 'DELETE_ALL_DATA';
+
+      if (!confirmed) {
+        return res.status(400).json({
+          error: {
+            message: 'Explicit confirmation is required to delete all local data.',
+            code: 'CONFIRMATION_REQUIRED',
+          },
+        });
+      }
+
       const db = getDb();
+      const prefs = db.prepare('SELECT voice_reference_path FROM user_preferences WHERE id = ?').get('default');
+      if (prefs?.voice_reference_path) {
+        try { unlinkSync(prefs.voice_reference_path); } catch { /* ignore */ }
+      }
+      db.prepare(`
+        UPDATE user_preferences
+        SET voice_reference_path = NULL, voice_reference_text = NULL, voice_consent = 0, updated_at = datetime('now')
+        WHERE id = 'default'
+      `).run();
       db.prepare('DELETE FROM projects').run();
       res.json({ cleared: true });
     } catch (err) {

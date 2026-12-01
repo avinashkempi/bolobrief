@@ -46,16 +46,33 @@ export async function synthesize(text, language = 'en-IN', options = {}) {
 }
 
 /**
- * Check if the TTS service is reachable.
+ * Check if the TTS service is reachable and return its reported backend/model info.
+ * @returns {Promise<{available:boolean, provider:string, model?:string}>}
  */
-export async function isAvailable() {
+export async function getStatus() {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 5000);
     const res = await fetch(`${BASE}/health`, { signal: controller.signal });
     clearTimeout(timer);
-    return res.ok;
+    if (!res.ok) {
+      return { available: false, provider: 'unavailable' };
+    }
+    const data = await res.json().catch(() => ({}));
+    return {
+      available: true,
+      provider: data.backend || 'auto',
+      model: data.model_name || undefined,
+    };
   } catch {
-    return false;
+    return { available: false, provider: 'unavailable' };
   }
+}
+
+/**
+ * Check if the TTS service is reachable.
+ */
+export async function isAvailable() {
+  const status = await getStatus();
+  return status.available;
 }

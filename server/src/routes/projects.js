@@ -130,4 +130,39 @@ router.delete('/:id', requireParam('id'), (req, res, next) => {
   }
 });
 
+// PATCH /api/projects/:projectId/requirements/:reqId — update requirement provenance, status, priority, or description
+router.patch('/:projectId/requirements/:reqId', requireParam('projectId', 'reqId'), (req, res, next) => {
+  try {
+    const db = getDb();
+    const existing = db.prepare('SELECT * FROM requirements WHERE id = ? AND project_id = ?').get(req.params.reqId, req.params.projectId);
+    if (!existing) {
+      return res.status(404).json({ error: { message: 'Requirement not found', code: 'NOT_FOUND' } });
+    }
+
+    const allowedProvenance = new Set(['confirmed', 'inferred', 'assumed', 'client-approved']);
+    if (req.body.provenance !== undefined && !allowedProvenance.has(req.body.provenance)) {
+      return res.status(400).json({ error: { message: 'Invalid provenance value', code: 'VALIDATION_ERROR' } });
+    }
+
+    const provenance = req.body.provenance ?? existing.provenance ?? 'inferred';
+    const status = req.body.status ?? existing.status;
+    const priority = req.body.priority ?? existing.priority;
+    const description = req.body.description !== undefined ? String(req.body.description).trim() : existing.description;
+    const confirmedAt = (provenance === 'confirmed' || provenance === 'client-approved')
+      ? (existing.confirmed_at || new Date().toISOString())
+      : existing.confirmed_at;
+
+    db.prepare(`
+      UPDATE requirements
+      SET provenance = ?, status = ?, priority = ?, description = ?, confirmed_at = ?
+      WHERE id = ? AND project_id = ?
+    `).run(provenance, status, priority, description, confirmedAt, req.params.reqId, req.params.projectId);
+
+    const updated = db.prepare('SELECT * FROM requirements WHERE id = ?').get(req.params.reqId);
+    res.json({ requirement: updated });
+  } catch (err) {
+    next(err);
+  }
+});
+
 export default router;

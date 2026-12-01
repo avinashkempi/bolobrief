@@ -9,35 +9,49 @@ let cachedStatus = {
   ollama: false,
   stt: false,
   tts: false,
+  details: null,
   checkedAt: 0,
 };
 
 export async function refreshServiceStatus(force = false) {
   const now = Date.now();
-  if (!force && now - cachedStatus.checkedAt < 15_000) {
+  if (!force && now - cachedStatus.checkedAt < 15_000 && cachedStatus.details) {
     return cachedStatus;
   }
 
-  if (isDemoModeForced()) {
-    cachedStatus = {
-      ollama: true,
-      stt: true,
-      tts: true,
-      checkedAt: now,
-    };
-    return cachedStatus;
-  }
-
-  const [llmOk, sttOk, ttsOk] = await Promise.all([
+  const llmInfo = llm.getActiveProviderInfo();
+  const [llmOk, sttStatus, ttsStatus] = await Promise.all([
     llm.isAvailable(),
-    sttClient.isAvailable(),
-    ttsClient.isAvailable(),
+    sttClient.getStatus(),
+    ttsClient.getStatus(),
   ]);
+
+  const demoForced = isDemoModeForced();
 
   cachedStatus = {
     ollama: llmOk,
-    stt: sttOk,
-    tts: ttsOk,
+    stt: sttStatus.available,
+    tts: ttsStatus.available,
+    details: {
+      llm: {
+        available: llmOk,
+        provider: llmInfo.provider,
+        model: llmInfo.model,
+        mode: demoForced || !llmOk ? 'demo' : (llmInfo.provider === 'groq' ? 'external' : 'local'),
+      },
+      stt: {
+        available: sttStatus.available,
+        provider: sttStatus.provider,
+        model: sttStatus.model,
+        mode: demoForced || !sttStatus.available ? 'demo' : (sttStatus.provider === 'groq' ? 'external' : 'local'),
+      },
+      tts: {
+        available: ttsStatus.available,
+        provider: ttsStatus.provider,
+        model: ttsStatus.model || (ttsStatus.available ? ttsStatus.provider : 'browser-speech'),
+        mode: !ttsStatus.available ? 'browser-fallback' : (ttsStatus.provider === 'edge' || ttsStatus.provider === 'auto' ? 'external' : 'local'),
+      },
+    },
     checkedAt: now,
   };
   return cachedStatus;
@@ -67,24 +81,41 @@ export async function shouldUseDemoForSTT() {
   return !status.stt;
 }
 
+function validateWithZod(result, zodSchema) {
+  if (!result.success || !zodSchema) return result;
+  const check = zodSchema.safeParse(result.parsed);
+  if (check.success) {
+    return { ...result, parsed: check.data };
+  }
+  const issues = check.error.issues.map((i) => `${i.path.join('.') || 'root'}: ${i.message}`).join('; ');
+  return {
+    success: false,
+    error: `JSON schema validation failed: ${issues}`,
+    raw: result.content,
+  };
+}
+
 /**
- * Call LLM chatJSON with 1 automatic correction retry if invalid JSON is returned.
+ * Call LLM chatJSON with 1 automatic correction retry if invalid JSON or schema mismatch is returned.
  */
 export async function callLLMWithRetry(messages, options = {}) {
-  const first = await llm.chatJSON(messages, options);
+  const { zodSchema, ...llmOptions } = options;
+  const firstRaw = await llm.chatJSON(messages, llmOptions);
+  const first = validateWithZod(firstRaw, zodSchema);
   if (first.success) return first;
 
-  // Retry once if the model returned invalid JSON or empty content
-  if (first.raw || (first.error && (first.error.includes('JSON') || first.error.includes('empty')))) {
+  // Retry once if the model returned invalid JSON, empty content, or schema mismatch
+  if (first.raw || (first.error && (first.error.includes('JSON') || first.error.includes('empty') || first.error.includes('schema')))) {
     const retryMessages = [
       ...messages,
       ...(first.raw ? [{ role: 'assistant', content: first.raw }] : []),
       {
         role: 'user',
-        content: 'Your previous response was not valid JSON. Output ONLY a single valid JSON object matching the schema, with no extra text or markdown.',
+        content: `Your previous response was invalid (${first.error}). Output ONLY a single valid JSON object matching the exact schema, with no extra text or markdown.`,
       },
     ];
-    return llm.chatJSON(retryMessages, options);
+    const retryRaw = await llm.chatJSON(retryMessages, llmOptions);
+    return validateWithZod(retryRaw, zodSchema);
   }
 
   return first;

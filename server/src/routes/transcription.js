@@ -1,30 +1,15 @@
 import { Router } from 'express';
 import multer from 'multer';
 import { mkdirSync, unlinkSync } from 'fs';
-import { extname, join } from 'path';
+import { extname } from 'path';
 import { randomUUID } from 'crypto';
 import config from '../utils/config.js';
+import { audioFileFilter } from '../utils/audioUpload.js';
 import { shouldUseDemoForSTT, sttClient, demo, simulateAiDelay } from '../services/ai-orchestrator.js';
 
 const router = Router();
 
 mkdirSync(config.uploadDir, { recursive: true });
-
-const ALLOWED_EXTENSIONS = new Set(['.wav', '.webm', '.mp3', '.ogg', '.m4a', '.flac']);
-const ALLOWED_MIMES = new Set([
-  'audio/wav',
-  'audio/wave',
-  'audio/x-wav',
-  'audio/webm',
-  'video/webm',
-  'audio/mpeg',
-  'audio/mp3',
-  'audio/ogg',
-  'audio/mp4',
-  'audio/m4a',
-  'audio/flac',
-  'application/octet-stream',
-]);
 
 const storage = multer.diskStorage({
   destination: (_req, _file, cb) => cb(null, config.uploadDir),
@@ -36,18 +21,8 @@ const storage = multer.diskStorage({
 
 const upload = multer({
   storage,
-  limits: { fileSize: 25 * 1024 * 1024 },
-  fileFilter: (_req, file, cb) => {
-    const ext = extname(file.originalname || '').toLowerCase();
-    if (ALLOWED_EXTENSIONS.has(ext) || ALLOWED_MIMES.has(file.mimetype)) {
-      cb(null, true);
-    } else {
-      const err = new Error(`Unsupported audio format: ${file.mimetype || ext}`);
-      err.status = 400;
-      err.code = 'INVALID_AUDIO_TYPE';
-      cb(err);
-    }
-  },
+  limits: { fileSize: config.maxUploadSizeBytes },
+  fileFilter: audioFileFilter,
 });
 
 async function handleTranscribe(req, res, next) {

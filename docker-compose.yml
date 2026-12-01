@@ -33,10 +33,10 @@ services:
       - GROQ_MODEL=${GROQ_MODEL:-llama-3.3-70b-versatile}
       - GROQ_STT_MODEL=${GROQ_STT_MODEL:-whisper-large-v3-turbo}
       - GROQ_TIMEOUT_MS=${GROQ_TIMEOUT_MS:-60000}
-      - OLLAMA_URL=http://host.docker.internal:11434
-      - OLLAMA_MODEL=qwen3.5:9b
-      - STT_URL=http://host.docker.internal:8001
-      - TTS_URL=http://tts:8002
+      - OLLAMA_URL=${OLLAMA_URL:-http://host.docker.internal:11434}
+      - OLLAMA_MODEL=${OLLAMA_MODEL:-qwen3.5:9b}
+      - STT_URL=${STT_URL:-http://stt:8001}
+      - TTS_URL=${TTS_URL:-http://tts:8002}
       - DEMO_MODE=${DEMO_MODE:-auto}
     volumes:
       - backend-data:/app/data

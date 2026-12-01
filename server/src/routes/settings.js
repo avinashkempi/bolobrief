@@ -4,6 +4,7 @@ import { mkdirSync, unlinkSync } from 'fs';
 import { extname } from 'path';
 import { getDb } from '../db/schema.js';
 import config from '../utils/config.js';
+import { audioFileFilter } from '../utils/audioUpload.js';
 import { refreshServiceStatus, isDemoModeForced } from '../services/ai-orchestrator.js';
 
 const router = Router();
@@ -19,6 +20,7 @@ const voiceUpload = multer({
     },
   }),
   limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: audioFileFilter,
 });
 
 // GET /api/settings
@@ -41,6 +43,7 @@ router.get('/', async (_req, res, next) => {
         stt: services.stt,
         tts: services.tts,
       },
+      details: services.details,
       demo_active: demoActive,
     });
   } catch (err) {

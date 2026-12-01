@@ -3,6 +3,7 @@ import { randomUUID } from 'crypto';
 import { getDb } from '../db/schema.js';
 import { requireParam } from '../middleware/validate.js';
 import { buildScopePrompt } from '../prompts/scope.js';
+import { ScopeSchema } from '../schemas/aiSchemas.js';
 import { shouldUseDemoForLLM, callOllamaWithRetry, demo, simulateAiDelay } from '../services/ai-orchestrator.js';
 
 const router = Router({ mergeParams: true });
@@ -77,7 +78,7 @@ async function generateScopeForProject(req, res, next) {
       scopeContent = demo.getDemoScope(requirements);
     } else {
       const prompt = buildScopePrompt(project, requirements, messages);
-      const aiRes = await callOllamaWithRetry(prompt);
+      const aiRes = await callOllamaWithRetry(prompt, { zodSchema: ScopeSchema });
       if (!aiRes.success || !aiRes.parsed) {
         return res.status(502).json({
           error: {
@@ -89,14 +90,14 @@ async function generateScopeForProject(req, res, next) {
       scopeContent = aiRes.parsed;
     }
 
-    const maxRow = db.prepare('SELECT MAX(version) AS maxVer FROM scope_versions WHERE project_id = ?').get(project.id);
-    const nextVersion = (maxRow?.maxVer || 0) + 1;
+    const latestExisting = db.prepare('SELECT id, version FROM scope_versions WHERE project_id = ? ORDER BY version DESC LIMIT 1').get(project.id);
+    const nextVersion = (latestExisting?.version || 0) + 1;
     const id = randomUUID();
 
     db.prepare(`
-      INSERT INTO scope_versions (id, project_id, version, content, status)
-      VALUES (?, ?, ?, ?, 'draft')
-    `).run(id, project.id, nextVersion, JSON.stringify(scopeContent));
+      INSERT INTO scope_versions (id, project_id, version, content, status, parent_version_id)
+      VALUES (?, ?, ?, ?, 'draft', ?)
+    `).run(id, project.id, nextVersion, JSON.stringify(scopeContent), latestExisting?.id || null);
 
     if (project.status === 'draft' || project.status === 'clarifying') {
       db.prepare('UPDATE projects SET status = ?, updated_at = datetime(\'now\') WHERE id = ?')
@@ -162,13 +163,20 @@ router.put('/:versionId', requireParam('projectId', 'versionId'), (req, res, nex
   }
 });
 
-function approveVersion(db, projectId, versionRow) {
-  db.prepare(`UPDATE scope_versions SET status = 'superseded' WHERE project_id = ? AND status = 'approved' AND id != ?`)
-    .run(projectId, versionRow.id);
-  db.prepare(`UPDATE scope_versions SET status = 'approved', approved_at = datetime('now') WHERE id = ?`)
-    .run(versionRow.id);
-  db.prepare(`UPDATE projects SET status = 'approved', updated_at = datetime('now') WHERE id = ?`)
-    .run(projectId);
+function approveVersion(db, projectId, versionRow, approvedBy = 'user') {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    db.prepare(`UPDATE scope_versions SET status = 'superseded' WHERE project_id = ? AND status = 'approved' AND id != ?`)
+      .run(projectId, versionRow.id);
+    db.prepare(`UPDATE scope_versions SET status = 'approved', approved_by = ?, critical_values_confirmed = 1, approved_at = datetime('now') WHERE id = ?`)
+      .run(approvedBy, versionRow.id);
+    db.prepare(`UPDATE projects SET status = 'approved', updated_at = datetime('now') WHERE id = ?`)
+      .run(projectId);
+    db.exec('COMMIT');
+  } catch (err) {
+    try { db.exec('ROLLBACK'); } catch { /* ignore */ }
+    throw err;
+  }
 
   const approved = db.prepare('SELECT * FROM scope_versions WHERE id = ?').get(versionRow.id);
   return { ...approved, content: JSON.parse(approved.content) };
@@ -182,7 +190,7 @@ router.post('/approve', requireParam('projectId'), (req, res, next) => {
     if (!latest) {
       return res.status(404).json({ error: { message: 'No scope found to approve', code: 'NOT_FOUND' } });
     }
-    const scope = approveVersion(db, req.params.projectId, latest);
+    const scope = approveVersion(db, req.params.projectId, latest, req.body?.approved_by || 'user');
     res.json({ scope });
   } catch (err) {
     next(err);
@@ -197,7 +205,7 @@ router.post('/:versionId/approve', requireParam('projectId', 'versionId'), (req,
     if (!sv) {
       return res.status(404).json({ error: { message: 'Scope version not found', code: 'NOT_FOUND' } });
     }
-    const scope = approveVersion(db, req.params.projectId, sv);
+    const scope = approveVersion(db, req.params.projectId, sv, req.body?.approved_by || 'user');
     res.json({ scope });
   } catch (err) {
     next(err);

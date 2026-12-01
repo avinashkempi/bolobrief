@@ -119,4 +119,29 @@ describe('BoloBrief End-to-End Workflow (Demo Mode)', () => {
     assert.equal(new_scope.version, 2);
     assert.equal(new_scope.status, 'approved');
   });
+
+  it('6. Phase 1 security: /uploads is not statically served, TTS status is accurate, and DELETE /api/data requires confirmation', async () => {
+    const rootUrl = baseUrl.replace(/\/api$/, '');
+    const uploadsRes = await fetch(`${rootUrl}/uploads/nonexistent.wav`);
+    assert.equal(uploadsRes.status, 404);
+
+    const ttsRes = await fetch(`${baseUrl}/tts/status`);
+    assert.equal(ttsRes.status, 200);
+    const ttsBody = await ttsRes.json();
+    assert.equal(ttsBody.available, false);
+    assert.equal(ttsBody.provider, 'unavailable');
+
+    const unconfirmedDel = await fetch(`${baseUrl}/data`, { method: 'DELETE' });
+    assert.equal(unconfirmedDel.status, 400);
+    const unconfirmedErr = await unconfirmedDel.json();
+    assert.equal(unconfirmedErr.error.code, 'CONFIRMATION_REQUIRED');
+
+    const confirmedDel = await fetch(`${baseUrl}/data`, {
+      method: 'DELETE',
+      headers: { 'X-Confirm-Delete': 'DELETE_ALL_DATA' },
+    });
+    assert.equal(confirmedDel.status, 200);
+    const delBody = await confirmedDel.json();
+    assert.equal(delBody.cleared, true);
+  });
 });

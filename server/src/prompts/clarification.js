@@ -41,7 +41,7 @@ RULES:
 {
   "question": "Your single follow-up question in ${langLabel} (or a brief summary confirmation if ready_for_scope is true)",
   "new_requirements": [
-    { "category": "feature | constraint | integration | non-functional", "description": "...", "priority": "high | medium | low" }
+    { "category": "feature | constraint | integration | non-functional", "description": "...", "priority": "high | medium | low", "provenance": "confirmed | inferred | assumed", "source_quote": "optional quote" }
   ],
   "topics_covered": ["topic1", "topic2"],
   "topics_remaining": ["topic3"],

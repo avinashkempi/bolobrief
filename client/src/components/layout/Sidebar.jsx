@@ -6,7 +6,7 @@ import { ThemeToggle } from '../common/ThemeToggle.jsx'
 
 export function Sidebar({ onOpenCommand }) {
   const location = useLocation()
-  const { serviceStatus } = useApp()
+  const { serviceStatus, serviceDetails, demoMode } = useApp()
   const [mobileOpen, setMobileOpen] = useState(false)
 
   const navItems = [
@@ -21,9 +21,9 @@ export function Sidebar({ onOpenCommand }) {
   }
 
   const telemetry = [
-    { label: 'LLM ENGINE', ok: serviceStatus.ollama },
-    { label: 'SPEECH STT', ok: serviceStatus.stt },
-    { label: 'VOICE TTS', ok: serviceStatus.tts },
+    { label: 'LLM ENGINE', ok: serviceStatus.ollama, mode: serviceDetails?.llm?.mode },
+    { label: 'SPEECH STT', ok: serviceStatus.stt, mode: serviceDetails?.stt?.mode },
+    { label: 'VOICE TTS', ok: serviceStatus.tts, mode: serviceDetails?.tts?.mode },
   ]
 
   const content = (
@@ -113,18 +113,27 @@ export function Sidebar({ onOpenCommand }) {
         <div className="pt-2.5 border-t border-subtle space-y-2">
           <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-widest text-ink-muted">
             <span>Local Stack</span>
-            <span className="text-ink-primary">OFFLINE-READY</span>
+            <span className={demoMode ? 'text-[var(--status-warning)]' : 'text-ink-primary'}>
+              {demoMode ? 'DEMO MODE' : 'LIVE AI'}
+            </span>
           </div>
           <div className="divide-y divide-subtle">
-            {telemetry.map((t) => (
-              <div key={t.label} className="py-1.5 flex items-center justify-between font-mono text-[11px]">
-                <span className="text-ink-muted">{t.label}</span>
-                <span className={`inline-flex items-center gap-1.5 ${t.ok ? 'text-[var(--status-success)]' : 'text-ink-muted'}`}>
-                  <span className={`w-1.5 h-1.5 rounded-full ${t.ok ? 'bg-[var(--status-success)]' : 'bg-[var(--status-warning)]'}`} />
-                  {t.ok ? 'ONLINE' : 'DEMO'}
-                </span>
-              </div>
-            ))}
+            {telemetry.map((t) => {
+              const badgeText =
+                t.mode === 'external' ? 'CLOUD'
+                  : t.mode === 'local' ? 'LOCAL'
+                    : t.mode === 'browser-fallback' ? 'BROWSER'
+                      : t.ok ? 'ONLINE' : 'DEMO'
+              return (
+                <div key={t.label} className="py-1.5 flex items-center justify-between font-mono text-[11px]">
+                  <span className="text-ink-muted">{t.label}</span>
+                  <span className={`inline-flex items-center gap-1.5 ${t.ok ? 'text-[var(--status-success)]' : 'text-ink-muted'}`}>
+                    <span className={`w-1.5 h-1.5 rounded-full ${t.ok ? 'bg-[var(--status-success)]' : 'bg-[var(--status-warning)]'}`} />
+                    {badgeText}
+                  </span>
+                </div>
+              )
+            })}
           </div>
         </div>
       </div>

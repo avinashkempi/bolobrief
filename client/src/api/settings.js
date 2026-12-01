@@ -25,5 +25,7 @@ export function synthesizeSpeech(text, language) {
 }
 
 export function clearAllData() {
-  return del('/data')
+  return del('/data', {
+    headers: { 'X-Confirm-Delete': 'DELETE_ALL_DATA' },
+  })
 }

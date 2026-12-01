@@ -13,6 +13,7 @@ export function AppProvider({ children }) {
     stt: false,
     tts: false,
   })
+  const [serviceDetails, setServiceDetails] = useState(null)
   const [loadingSettings, setLoadingSettings] = useState(true)
 
   const refreshStatus = useCallback(async () => {
@@ -21,6 +22,7 @@ export function AppProvider({ children }) {
       setLanguageState(data.preferences?.language || 'en-IN')
       setTtsProviderState(data.preferences?.tts_provider || 'auto')
       setServiceStatus(data.services || { ollama: false, stt: false, tts: false })
+      setServiceDetails(data.details || null)
       setDemoMode(Boolean(data.demo_active))
     }
     setLoadingSettings(false)
@@ -57,6 +59,7 @@ export function AppProvider({ children }) {
         demoBannerDismissed,
         dismissDemoBanner: () => setDemoBannerDismissed(true),
         serviceStatus,
+        serviceDetails,
         refreshStatus,
         loadingSettings,
       }}

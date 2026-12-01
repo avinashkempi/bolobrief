@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useParams, useSearchParams, Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft, MessageSquare, FileText, AlertTriangle, LayoutList, Plus } from 'lucide-react'
-import { getProject } from '../api/projects.js'
+import { getProject, updateRequirement } from '../api/projects.js'
 import { sendMessage } from '../api/conversations.js'
 import { generateScope } from '../api/scope.js'
 import { StatusBadge } from '../components/project/StatusBadge.jsx'
@@ -157,19 +157,42 @@ export default function ProjectView() {
               </p>
             ) : (
               <ul className="divide-y divide-subtle">
-                {requirements.map((r) => (
-                  <li key={r.id} className="py-3 flex items-start justify-between gap-4 text-sm">
-                    <div className="space-y-0.5">
-                      <span className="font-mono text-[10px] uppercase tracking-widest text-accent-ink mr-2">
-                        [{r.category}]
-                      </span>
-                      <span className="text-ink-primary">{r.description}</span>
-                    </div>
-                    <Badge color={r.priority === 'high' ? 'rose' : r.priority === 'medium' ? 'amber' : 'slate'}>
-                      {r.priority}
-                    </Badge>
-                  </li>
-                ))}
+                {requirements.map((r) => {
+                  const prov = r.provenance || 'inferred'
+                  const nextProv = prov === 'assumed' ? 'confirmed' : prov === 'inferred' ? 'confirmed' : prov === 'confirmed' ? 'client-approved' : 'confirmed'
+                  const provColor = prov === 'client-approved' || prov === 'confirmed' ? 'emerald' : prov === 'assumed' ? 'amber' : 'slate'
+                  return (
+                    <li key={r.id} className="py-3 flex items-start justify-between gap-4 text-sm">
+                      <div className="space-y-1">
+                        <div>
+                          <span className="font-mono text-[10px] uppercase tracking-widest text-accent-ink mr-2">
+                            [{r.category}]
+                          </span>
+                          <span className="text-ink-primary">{r.description}</span>
+                        </div>
+                        {r.source_quote && (
+                          <p className="text-xs text-ink-muted italic">&ldquo;{r.source_quote}&rdquo;</p>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          title="Click to update requirement provenance"
+                          onClick={async () => {
+                            await updateRequirement(id, r.id, { provenance: nextProv })
+                            loadProject()
+                          }}
+                          className="cursor-pointer"
+                        >
+                          <Badge color={provColor}>{prov}</Badge>
+                        </button>
+                        <Badge color={r.priority === 'high' ? 'rose' : r.priority === 'medium' ? 'amber' : 'slate'}>
+                          {r.priority}
+                        </Badge>
+                      </div>
+                    </li>
+                  )
+                })}
               </ul>
             )}
           </Card>

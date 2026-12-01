@@ -54,8 +54,8 @@ export function patch(path, body) {
   return request(path, { method: 'PATCH', body })
 }
 
-export function del(path) {
-  return request(path, { method: 'DELETE' })
+export function del(path, options = {}) {
+  return request(path, { method: 'DELETE', ...options })
 }
 
 export function upload(path, formData) {

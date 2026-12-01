@@ -4,6 +4,8 @@ import { getDb } from '../db/schema.js';
 import { requireParam } from '../middleware/validate.js';
 import { buildExtractionPrompt } from '../prompts/extraction.js';
 import { buildClarificationPrompt } from '../prompts/clarification.js';
+import { ExtractionSchema, ClarificationSchema } from '../schemas/aiSchemas.js';
+import { detectCriticalValues } from '../utils/criticalValues.js';
 import { shouldUseDemoForLLM, callOllamaWithRetry, demo, simulateAiDelay } from '../services/ai-orchestrator.js';
 
 const router = Router({ mergeParams: true });
@@ -86,7 +88,7 @@ router.post('/', requireParam('projectId'), async (req, res, next) => {
         extraction = demo.getDemoExtraction(text);
       } else {
         const prompt = buildExtractionPrompt(text, language);
-        const aiRes = await callOllamaWithRetry(prompt);
+        const aiRes = await callOllamaWithRetry(prompt, { zodSchema: ExtractionSchema });
         if (!aiRes.success || !aiRes.parsed) {
           return res.status(502).json({
             error: {
@@ -109,10 +111,10 @@ router.post('/', requireParam('projectId'), async (req, res, next) => {
           .run('clarifying', project.id);
       }
 
-      // Persist extracted features & constraints as requirements
+      // Persist extracted features & constraints as requirements with provenance
       const insertReq = db.prepare(`
-        INSERT INTO requirements (id, project_id, category, description, priority, status, source_message_id)
-        VALUES (?, ?, ?, ?, ?, 'identified', ?)
+        INSERT INTO requirements (id, project_id, category, description, priority, status, provenance, source_quote, critical_value_type, source_message_id)
+        VALUES (?, ?, ?, ?, ?, 'identified', ?, ?, ?, ?)
       `);
 
       for (const feat of extraction.features || []) {
@@ -122,14 +124,17 @@ router.post('/', requireParam('projectId'), async (req, res, next) => {
           'feature',
           `${feat.name}: ${feat.description}`,
           feat.priority || 'medium',
+          feat.provenance || 'confirmed',
+          feat.source_quote || null,
+          null,
           userMsgId
         );
       }
       if (extraction.constraints?.budget && extraction.constraints.budget !== 'Not specified') {
-        insertReq.run(randomUUID(), project.id, 'constraint', `Budget: ${extraction.constraints.budget}`, 'high', userMsgId);
+        insertReq.run(randomUUID(), project.id, 'constraint', `Budget: ${extraction.constraints.budget}`, 'high', 'assumed', null, 'budget', userMsgId);
       }
       if (extraction.constraints?.timeline && extraction.constraints.timeline !== 'Not specified') {
-        insertReq.run(randomUUID(), project.id, 'constraint', `Timeline: ${extraction.constraints.timeline}`, 'high', userMsgId);
+        insertReq.run(randomUUID(), project.id, 'constraint', `Timeline: ${extraction.constraints.timeline}`, 'high', 'assumed', null, 'deadline', userMsgId);
       }
 
       assistantText = extraction.follow_up_question || 'Could you share any additional details about user roles or timeline?';
@@ -143,7 +148,7 @@ router.post('/', requireParam('projectId'), async (req, res, next) => {
         clarification = demo.getDemoFollowUp(history);
       } else {
         const prompt = buildClarificationPrompt(history, existingReqs, language);
-        const aiRes = await callOllamaWithRetry(prompt);
+        const aiRes = await callOllamaWithRetry(prompt, { zodSchema: ClarificationSchema });
         if (!aiRes.success || !aiRes.parsed) {
           return res.status(502).json({
             error: {
@@ -158,15 +163,25 @@ router.post('/', requireParam('projectId'), async (req, res, next) => {
       extractedData = clarification;
       readyForScope = Boolean(clarification.ready_for_scope);
 
-      // Save any newly discovered requirements
+      // Save any newly discovered requirements with provenance
       if (Array.isArray(clarification.new_requirements) && clarification.new_requirements.length) {
         const insertReq = db.prepare(`
-          INSERT INTO requirements (id, project_id, category, description, priority, status, source_message_id)
-          VALUES (?, ?, ?, ?, ?, 'identified', ?)
+          INSERT INTO requirements (id, project_id, category, description, priority, status, provenance, source_quote, critical_value_type, source_message_id)
+          VALUES (?, ?, ?, ?, ?, 'identified', ?, ?, ?, ?)
         `);
         for (const nr of clarification.new_requirements) {
           if (nr.description) {
-            insertReq.run(randomUUID(), project.id, nr.category || 'feature', nr.description, nr.priority || 'medium', userMsgId);
+            insertReq.run(
+              randomUUID(),
+              project.id,
+              nr.category || 'feature',
+              nr.description,
+              nr.priority || 'medium',
+              nr.provenance || 'confirmed',
+              nr.source_quote || null,
+              null,
+              userMsgId
+            );
           }
         }
       }
@@ -185,6 +200,7 @@ router.post('/', requireParam('projectId'), async (req, res, next) => {
     const assistantMessage = db.prepare('SELECT * FROM messages WHERE id = ?').get(assistantMsgId);
     const requirements = db.prepare('SELECT * FROM requirements WHERE project_id = ? ORDER BY created_at ASC').all(project.id);
     const updatedProject = db.prepare('SELECT * FROM projects WHERE id = ?').get(project.id);
+    const critical_values = detectCriticalValues(text);
 
     res.json({
       conversation_id: convo.id,
@@ -192,6 +208,7 @@ router.post('/', requireParam('projectId'), async (req, res, next) => {
       assistantMessage,
       extracted: extractedData,
       requirements,
+      critical_values,
       project: updatedProject,
       ready_for_scope: readyForScope,
       demo: isDemo,

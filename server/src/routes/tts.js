@@ -9,8 +9,8 @@ const router = Router();
 // GET /api/tts/status
 router.get('/status', async (_req, res, next) => {
   try {
-    const status = await refreshServiceStatus(true);
-    res.json({ available: status.tts, provider: 'dhvaani' });
+    const ttsStatus = await ttsClient.getStatus();
+    res.json(ttsStatus);
   } catch (err) {
     next(err);
   }
