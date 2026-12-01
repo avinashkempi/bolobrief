@@ -1,11 +1,19 @@
-import { Loader2 } from 'lucide-react'
+export function LoadingSpinner({ label = 'Processing...', size = 'md' }) {
+  const widthClass = size === 'sm' ? 'w-32' : size === 'lg' ? 'w-56' : 'w-44'
 
-export function LoadingSpinner({ label = 'Loading...', size = 'md' }) {
-  const sizes = { sm: 'w-4 h-4', md: 'w-6 h-6', lg: 'w-8 h-8' }
   return (
-    <div className="flex flex-col items-center justify-center gap-2 py-8 text-slate-500">
-      <Loader2 className={`${sizes[size]} animate-spin text-indigo-600`} />
-      {label && <p className="text-sm">{label}</p>}
+    <div
+      className="flex flex-col items-center justify-center gap-3 py-8 text-ink-primary"
+      role="status"
+      aria-live="polite"
+    >
+      <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-widest text-ink-muted">
+        <span className="inline-block w-1.5 h-1.5 bg-accent animate-pulse" />
+        <span>{label}</span>
+      </div>
+      <div className={`${widthClass} h-[2px] bg-subtle overflow-hidden`}>
+        <div className="w-1/2 h-full bg-accent api-beam" />
+      </div>
     </div>
   )
 }

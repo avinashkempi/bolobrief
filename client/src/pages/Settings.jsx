@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Trash2, RefreshCw, CheckCircle2, XCircle, Upload } from 'lucide-react'
+import { Trash2, RefreshCw, Upload } from 'lucide-react'
 import { useApp } from '../contexts/AppContext.jsx'
 import { clearAllData, uploadVoiceReference } from '../api/settings.js'
 import { LanguageSelector } from '../components/common/LanguageSelector.jsx'
@@ -13,8 +13,6 @@ export default function Settings() {
     setLanguage,
     ttsProvider,
     setTtsProvider,
-    demoMode,
-    toggleDemoMode,
     serviceStatus,
     refreshStatus,
   } = useApp()
@@ -60,99 +58,112 @@ export default function Settings() {
 
   return (
     <div className="max-w-3xl space-y-6 animate-fade-in">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Settings &amp; Voice Configuration</h1>
-        <p className="text-sm text-slate-500 mt-1">
-          Configure your preferred language, local AI/speech models, and privacy controls.
+      <div className="pb-5 border-b border-subtle">
+        <p className="font-mono text-[11px] uppercase tracking-widest text-ink-muted">
+          CONFIGURATION
+        </p>
+        <h1 className="font-editorial text-4xl text-ink-primary mt-1">
+          Settings &amp; Voice Engine
+        </h1>
+        <p className="text-sm text-ink-muted mt-1">
+          Configure your preferred language, local AI/speech services, and privacy controls.
         </p>
       </div>
 
       {/* Service Status */}
       <Card className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-slate-900">Local AI &amp; Speech Services</h2>
+        <div className="flex items-center justify-between pb-3 border-b border-subtle">
+          <h2 className="font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-primary">
+            Local AI &amp; Speech Services
+          </h2>
           <Button variant="secondary" size="sm" onClick={refreshStatus}>
-            <RefreshCw className="w-3.5 h-3.5" /> Refresh Status
+            <RefreshCw className="w-3.5 h-3.5" /> Refresh
           </Button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+        <div className="grid grid-cols-1 sm:grid-cols-3 border border-subtle rounded-sm divide-y sm:divide-y-0 sm:divide-x divide-subtle text-xs">
           <StatusItem name="LLM Engine (Groq / Ollama)" ok={serviceStatus.ollama} />
-          <StatusItem name="Speech-to-Text (Groq / SraVaani)" ok={serviceStatus.stt} />
-          <StatusItem name="DhVaani 0.5 (TTS)" ok={serviceStatus.tts} />
+          <StatusItem name="Speech-to-Text (SraVaani)" ok={serviceStatus.stt} />
+          <StatusItem name="Voice TTS (DhVaani 0.5)" ok={serviceStatus.tts} />
         </div>
       </Card>
 
       {/* Language & Voice */}
-      <Card className="space-y-4">
-        <h2 className="text-sm font-semibold text-slate-900">Language &amp; Speech Preferences</h2>
+      <Card className="space-y-5">
+        <h2 className="font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-primary pb-3 border-b border-subtle">
+          Language &amp; Speech Preferences
+        </h2>
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <p className="text-sm font-medium text-slate-800">Preferred Language</p>
-            <p className="text-xs text-slate-500">AI follow-up questions and voice responses will use this language.</p>
+            <p className="text-sm font-medium text-ink-primary">Preferred Language</p>
+            <p className="text-xs text-ink-muted">AI follow-up questions and voice responses will use this language.</p>
           </div>
           <LanguageSelector value={language} onChange={setLanguage} />
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-3 border-t border-slate-100">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-subtle">
           <div>
-            <p className="text-sm font-medium text-slate-800">Text-to-Speech Provider</p>
-            <p className="text-xs text-slate-500">
+            <p className="text-sm font-medium text-ink-primary">Text-to-Speech Provider</p>
+            <p className="text-xs text-ink-muted">
               {browserVoiceName
-                ? `Browser voice ready for ${language}: ${browserVoiceName}. Falls back to Indian TTS backend if needed.`
-                : `No native browser voice found for ${language}; Auto mode will use the Indian TTS backend.`}
+                ? `Browser voice ready for ${language}: ${browserVoiceName}.`
+                : `No native browser voice found for ${language}; Auto mode uses the Indian TTS backend.`}
             </p>
           </div>
           <select
             value={ttsProvider}
             onChange={(e) => setTtsProvider(e.target.value)}
-            className="bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-sm text-slate-700"
+            className="bg-canvas border border-subtle rounded-sm px-3 py-1.5 text-xs font-medium text-ink-primary focus:outline-none focus:border-accent"
           >
-            <option value="auto">Auto (Browser First, Indian TTS Fallback)</option>
-            <option value="browser">Browser Only (Web Speech)</option>
-            <option value="dhvaani">Backend Indian TTS (Edge / DhVaani)</option>
-            <option value="none">Text Only (Disabled)</option>
+            <option value="auto" className="bg-elevated text-ink-primary">Auto (Browser First, Indian TTS Fallback)</option>
+            <option value="browser" className="bg-elevated text-ink-primary">Browser Only (Web Speech)</option>
+            <option value="dhvaani" className="bg-elevated text-ink-primary">Backend Indian TTS (Edge / DhVaani)</option>
+            <option value="none" className="bg-elevated text-ink-primary">Text Only (Disabled)</option>
           </select>
         </div>
 
-        <div className="pt-3 border-t border-slate-100 space-y-3">
-          <label className="flex items-start gap-2.5 text-sm text-slate-700 cursor-pointer">
+        <div className="pt-4 border-t border-subtle space-y-3">
+          <label className="flex items-start gap-2.5 text-sm text-ink-primary cursor-pointer">
             <input
               type="checkbox"
               checked={voiceConsent}
               onChange={(e) => setVoiceConsent(e.target.checked)}
-              className="mt-0.5 w-4 h-4 accent-indigo-600"
+              className="mt-1 w-4 h-4 accent-accent"
             />
             <span>
-              <strong>Voice Cloning Consent:</strong> I explicitly consent to using my 3–10 second reference recording for DhVaani 0.5 voice synthesis. No audio is ever sent to cloud APIs.
+              <strong>Voice Cloning Consent:</strong> I explicitly consent to using my 3–10 second reference recording for DhVaani 0.5 voice synthesis. No audio is sent to cloud APIs.
             </span>
           </label>
 
-          <form onSubmit={handleUploadVoice} className="bg-slate-50 border border-slate-200/70 rounded-lg p-3.5 space-y-2.5">
+          <form onSubmit={handleUploadVoice} className="bg-canvas border border-subtle rounded-sm p-4 space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">Reference Audio (3–10s WAV)</label>
+                <label className="block font-mono text-[10px] uppercase tracking-widest text-ink-muted mb-1">
+                  Reference Audio (3–10s WAV)
+                </label>
                 <input
                   type="file"
                   accept="audio/*"
                   onChange={(e) => setVoiceFile(e.target.files?.[0] || null)}
-                  className="text-xs text-slate-600 w-full"
+                  className="text-xs text-ink-muted w-full"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">Exact Matching Transcript</label>
+                <label className="block font-mono text-[10px] uppercase tracking-widest text-ink-muted mb-1">
+                  Exact Matching Transcript
+                </label>
                 <input
                   type="text"
                   value={voiceTranscript}
                   onChange={(e) => setVoiceTranscript(e.target.value)}
                   placeholder="Exact text spoken in the reference clip"
-                  className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                  className="w-full rounded-sm border border-subtle bg-elevated px-2.5 py-1.5 text-xs text-ink-primary focus:outline-none focus:border-accent"
                 />
               </div>
             </div>
             <div className="flex items-center justify-between gap-2">
-              {voiceMsg ? <span className="text-xs text-indigo-700 font-medium">{voiceMsg}</span> : <span />}
+              {voiceMsg ? <span className="font-mono text-xs text-accent-ink">{voiceMsg}</span> : <span />}
               <Button type="submit" size="sm" variant="secondary" disabled={!voiceConsent || !voiceFile || !voiceTranscript.trim() || uploadingVoice}>
                 <Upload className="w-3.5 h-3.5" /> {uploadingVoice ? 'Saving...' : 'Save Reference Voice'}
               </Button>
@@ -162,12 +173,14 @@ export default function Settings() {
       </Card>
 
       {/* Privacy & Data Management */}
-      <Card className="space-y-3 border-rose-200/70">
-        <h2 className="text-sm font-semibold text-rose-800">Privacy &amp; Local Data</h2>
-        <p className="text-xs text-slate-600">
+      <Card className="space-y-3 border-rose-500/30">
+        <h2 className="font-mono text-[11px] font-semibold uppercase tracking-widest text-[var(--status-danger)]">
+          Privacy &amp; Local Data
+        </h2>
+        <p className="text-xs text-ink-muted">
           All SQLite data is stored locally. You can permanently clear all projects and scope history at any time.
         </p>
-        {clearedMsg && <p className="text-xs font-medium text-emerald-700">{clearedMsg}</p>}
+        {clearedMsg && <p className="font-mono text-xs text-[var(--status-success)]">{clearedMsg}</p>}
         <Button variant="danger" size="sm" onClick={handleClearData} disabled={clearing}>
           <Trash2 className="w-3.5 h-3.5" /> {clearing ? 'Deleting...' : 'Delete All Local Project Data'}
         </Button>
@@ -178,17 +191,12 @@ export default function Settings() {
 
 function StatusItem({ name, ok }) {
   return (
-    <div className="flex items-center justify-between p-3 rounded-lg bg-slate-50 border border-slate-200/70">
-      <span className="font-medium text-slate-700 text-xs">{name}</span>
-      {ok ? (
-        <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
-          <CheckCircle2 className="w-3.5 h-3.5" /> Online
-        </span>
-      ) : (
-        <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-400">
-          <XCircle className="w-3.5 h-3.5" /> Offline
-        </span>
-      )}
+    <div className="flex items-center justify-between p-3.5 bg-canvas">
+      <span className="font-medium text-ink-primary">{name}</span>
+      <span className={`font-mono text-[11px] inline-flex items-center gap-1.5 ${ok ? 'text-[var(--status-success)]' : 'text-ink-muted'}`}>
+        <span className={`w-1.5 h-1.5 rounded-full ${ok ? 'bg-[var(--status-success)]' : 'bg-[var(--status-warning)]'}`} />
+        {ok ? 'ONLINE' : 'STANDBY'}
+      </span>
     </div>
   )
 }

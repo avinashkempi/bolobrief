@@ -1,4 +1,4 @@
-import { Mic, Square, Loader2 } from 'lucide-react'
+import { Mic, Square, AudioWaveform } from 'lucide-react'
 
 function formatDuration(sec) {
   const m = Math.floor(sec / 60)
@@ -15,8 +15,8 @@ export function MicrophoneButton({
   size = 'lg', // 'md' | 'lg'
 }) {
   const isLg = size === 'lg'
-  const btnSize = isLg ? 'w-24 h-24' : 'w-14 h-14'
-  const iconSize = isLg ? 'w-9 h-9' : 'w-6 h-6'
+  const btnSize = isLg ? 'w-20 h-20' : 'w-11 h-11'
+  const iconSize = isLg ? 'w-7 h-7' : 'w-4 h-4'
 
   const handleClick = () => {
     if (state === 'idle') onStart?.()
@@ -24,44 +24,65 @@ export function MicrophoneButton({
   }
 
   return (
-    <div className="flex flex-col items-center gap-3">
+    <div className="flex flex-col items-center gap-4">
       <div className="relative flex items-center justify-center">
         {state === 'recording' && (
-          <>
-            <span className={`absolute ${btnSize} rounded-full bg-rose-400 mic-pulse-ring`} />
-            <span className={`absolute ${btnSize} rounded-full bg-rose-300 mic-pulse-ring-outer`} />
-          </>
+          <span
+            className={`absolute ${btnSize} rounded-full border border-[var(--status-danger)] mic-pulse-ring pointer-events-none`}
+          />
         )}
 
         <button
           type="button"
           onClick={handleClick}
           disabled={state === 'processing'}
-          className={`relative z-10 ${btnSize} rounded-full flex items-center justify-center transition-all duration-150 cursor-pointer focus:outline-none focus:ring-4 ${
+          className={`group relative z-10 ${btnSize} rounded-full flex items-center justify-center border tactile-press cursor-pointer ${state === 'recording'
+            ? 'bg-[var(--status-danger)] text-accent-fg border-[var(--status-danger)]'
+            : state === 'processing'
+              ? 'bg-surface text-ink-muted border-strong cursor-wait'
+              : 'bg-accent text-accent-fg border-accent hover:bg-accent-hover hover:border-accent-hover'
+            }`}
+          aria-label={
             state === 'recording'
-              ? 'bg-rose-600 text-white hover:bg-rose-700 focus:ring-rose-500/30 shadow-lg'
+              ? 'Stop recording'
               : state === 'processing'
-                ? 'bg-indigo-100 text-indigo-600 cursor-wait'
-                : 'bg-indigo-600 text-white hover:bg-indigo-700 focus:ring-indigo-500/30 shadow-md hover:shadow-lg'
-          }`}
-          aria-label={state === 'recording' ? 'Stop recording' : 'Start recording'}
+                ? 'Processing speech'
+                : 'Start recording'
+          }
         >
-          {state === 'idle' && <Mic className={iconSize} />}
-          {state === 'recording' && <Square className={isLg ? 'w-7 h-7 fill-current' : 'w-5 h-5 fill-current'} />}
-          {state === 'processing' && <Loader2 className={`${iconSize} animate-spin`} />}
+          {state === 'idle' && (
+            <Mic className={`${iconSize} transition-transform duration-150 group-hover:scale-105`} />
+          )}
+          {state === 'recording' && (
+            <Square className={`${isLg ? 'w-6 h-6' : 'w-3.5 h-3.5'} fill-current rounded-xs`} />
+          )}
+          {state === 'processing' && (
+            <AudioWaveform className={`${iconSize} text-ink-primary animate-pulse`} />
+          )}
         </button>
       </div>
 
       {isLg && (
-        <div className="text-center">
-          {state === 'idle' && <p className="text-sm font-medium text-slate-700">{idleLabel}</p>}
+        <div className="text-center space-y-2">
+          {state === 'idle' && (
+            <p className="text-sm font-medium text-ink-muted">{idleLabel}</p>
+          )}
           {state === 'recording' && (
-            <p className="text-sm font-medium text-rose-600 tabular-nums">
-              Recording {formatDuration(duration)} — Tap to stop
-            </p>
+            <div className="inline-flex items-center gap-2.5 px-3 py-1 rounded-sm bg-elevated border border-[var(--status-danger)]/40 font-mono text-xs text-ink-primary">
+              <span className="w-2 h-2 rounded-full bg-[var(--status-danger)] animate-pulse" />
+              <span className="font-semibold tabular-nums">REC {formatDuration(duration)}</span>
+              <span className="text-ink-muted">· TAP TO STOP</span>
+            </div>
           )}
           {state === 'processing' && (
-            <p className="text-sm font-medium text-indigo-600">Transcribing speech...</p>
+            <div className="flex flex-col items-center gap-2">
+              <p className="font-mono text-xs uppercase tracking-widest text-ink-muted">
+                Transcribing Audio...
+              </p>
+              <div className="w-40 h-[2px] bg-subtle overflow-hidden">
+                <div className="w-1/2 h-full bg-ink-primary api-beam" />
+              </div>
+            </div>
           )}
         </div>
       )}

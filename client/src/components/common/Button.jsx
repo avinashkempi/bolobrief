@@ -7,25 +7,35 @@ export function Button({
   type = 'button',
   ...props
 }) {
-  const base = 'inline-flex items-center justify-center gap-2 font-medium rounded-lg transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer'
+  const base =
+    'tactile-press inline-flex items-center justify-center gap-2 font-medium rounded-sm border disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer select-none'
+
   const variants = {
-    primary: 'bg-indigo-600 text-white hover:bg-indigo-700 shadow-xs',
-    secondary: 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 shadow-xs',
-    ghost: 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
-    danger: 'bg-rose-600 text-white hover:bg-rose-700 shadow-xs',
-    success: 'bg-emerald-600 text-white hover:bg-emerald-700 shadow-xs',
+    primary:
+      'bg-accent text-accent-fg border-accent hover:bg-accent-hover hover:border-accent-hover',
+    accent:
+      'bg-accent text-accent-fg border-accent hover:bg-accent-hover hover:border-accent-hover',
+    secondary:
+      'bg-elevated text-ink-primary border-subtle hover:border-strong hover:bg-surface',
+    ghost:
+      'bg-transparent text-ink-muted border-transparent hover:bg-surface hover:text-ink-primary',
+    danger:
+      'bg-[var(--status-danger)] text-accent-fg border-[var(--status-danger)] hover:opacity-90',
+    success:
+      'bg-[var(--status-success)] text-accent-fg border-[var(--status-success)] hover:opacity-90',
   }
+
   const sizes = {
-    sm: 'text-xs px-3 py-1.5',
-    md: 'text-sm px-4 py-2',
-    lg: 'text-base px-5 py-2.5',
+    sm: 'text-xs px-2.5 py-1.5',
+    md: 'text-sm px-3.5 py-2',
+    lg: 'text-sm px-4.5 py-2.5',
   }
 
   return (
     <button
       type={type}
       disabled={disabled}
-      className={`${base} ${variants[variant]} ${sizes[size]} ${className}`}
+      className={`${base} ${variants[variant] || variants.primary} ${sizes[size] || sizes.md} ${className}`}
       {...props}
     >
       {children}

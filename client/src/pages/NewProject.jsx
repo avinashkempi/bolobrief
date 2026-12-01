@@ -108,73 +108,88 @@ export default function NewProject() {
 
   return (
     <div className="max-w-3xl mx-auto space-y-6 animate-fade-in">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between pb-4 border-b border-subtle">
         <button
           type="button"
           onClick={() => navigate('/')}
-          className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-900 cursor-pointer"
+          className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-wider text-ink-muted hover:text-ink-primary cursor-pointer"
         >
-          <ArrowLeft className="w-4 h-4" /> Back to Projects
+          <ArrowLeft className="w-3.5 h-3.5" /> Projects
         </button>
         <LanguageSelector value={language} onChange={setLanguage} />
       </div>
 
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900 tracking-tight">New Voice Brief</h1>
-        <p className="text-sm text-slate-500 mt-1">
-          Describe what your client asked for — in English, Kannada, Hindi, or mixed code-switching.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <p className="font-mono text-[11px] uppercase tracking-widest text-ink-muted">
+            01 / VOICE INTAKE STUDIO
+          </p>
+          <h1 className="font-editorial text-4xl text-ink-primary mt-1">
+            New Voice Brief
+          </h1>
+          <p className="text-sm text-ink-muted mt-1">
+            Describe what your client asked for — in English, Kannada, Hindi, or mixed code-switching.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-wider shrink-0">
+          <span className={step === 'record' ? 'text-ink-primary font-semibold' : 'text-ink-muted'}>
+            01. Record
+          </span>
+          <span className="text-ink-muted">/</span>
+          <span className={step === 'review' ? 'text-ink-primary font-semibold' : 'text-ink-muted'}>
+            02. Verify
+          </span>
+        </div>
       </div>
 
-      <Card className="space-y-4">
-        <div>
-          <label className="block text-xs font-medium text-slate-600 mb-1.5">
-            Project Name (optional — AI can infer this from your speech)
-          </label>
-          <input
-            type="text"
-            value={projectName}
-            onChange={(e) => setProjectName(e.target.value)}
-            placeholder="e.g. Client Website Redesign"
-            className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
-          />
-        </div>
+      <Card className="space-y-2" padding="p-4">
+        <label className="block font-mono text-[11px] uppercase tracking-widest text-ink-muted">
+          Project Title (optional — inferred if left blank)
+        </label>
+        <input
+          type="text"
+          value={projectName}
+          onChange={(e) => setProjectName(e.target.value)}
+          placeholder="e.g. Kaveri Crafts B2B Wholesale Portal"
+          className="w-full rounded-sm border border-subtle bg-canvas px-3 py-2 text-sm text-ink-primary placeholder:text-ink-muted focus:outline-none focus:border-accent focus:bg-elevated transition-colors"
+        />
       </Card>
 
       {(error || micError) && (
-        <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 text-sm text-rose-700">
+        <div className="bg-rose-500/10 border border-rose-500/30 rounded-sm p-3.5 text-sm text-[var(--status-danger)]">
           {error || micError}
         </div>
       )}
 
       {step === 'record' && (
-        <Card className="py-10 flex flex-col items-center justify-center space-y-6 text-center">
+        <Card className="studio-grid py-14 flex flex-col items-center justify-center space-y-6 text-center">
           <MicrophoneButton
             state={processingAudio ? 'processing' : isRecording ? 'recording' : 'idle'}
             duration={duration}
             onStart={startRecording}
             onStop={stopRecording}
-            idleLabel="Tap the microphone and describe your client's requirements"
+            idleLabel="Tap the microphone and summarize your client's requirements"
           />
 
           <WaveformDisplay audioLevel={audioLevel} isRecording={isRecording} />
 
-          <div className="max-w-md text-xs text-slate-400 bg-slate-50 rounded-lg px-4 py-2.5 border border-slate-100">
-            Tip: Mention the client&apos;s goals, core features, target platform, budget, and timeline.
+          <div className="max-w-md font-mono text-[11px] text-ink-muted bg-canvas rounded-sm px-3.5 py-2 border border-subtle">
+            TIP: Mention goals, core modules, target platform, budget, and timeline.
           </div>
 
           <button
             type="button"
             onClick={() => setStep('review')}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-indigo-600 cursor-pointer"
+            className="tactile-press inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-wider text-ink-muted hover:text-ink-primary px-3 py-1.5 rounded-sm border border-transparent hover:border-subtle transition-colors cursor-pointer"
           >
-            <Keyboard className="w-3.5 h-3.5" /> Or type your requirements instead
+            <Keyboard className="w-3.5 h-3.5" /> Type requirements instead
           </button>
         </Card>
       )}
 
       {demoNotice && step === 'review' && (
-        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm text-amber-800">
+        <div className="bg-amber-500/10 border border-amber-500/30 rounded-sm p-3.5 text-sm text-[var(--status-warning)]">
           {demoNotice}
         </div>
       )}
@@ -192,7 +207,7 @@ export default function NewProject() {
           />
           {submitting && (
             <Card>
-              <LoadingSpinner label="Analyzing requirements and extracting project structure..." />
+              <LoadingSpinner label="Extracting requirements & opening clarification..." />
             </Card>
           )}
         </>

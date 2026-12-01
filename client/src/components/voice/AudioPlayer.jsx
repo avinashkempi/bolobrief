@@ -1,4 +1,4 @@
-import { Volume2, RotateCcw, Loader2, AlertCircle } from 'lucide-react'
+import { Volume2, RotateCcw, AlertCircle } from 'lucide-react'
 import { useState, useRef, useEffect } from 'react'
 import { synthesizeSpeech } from '../../api/settings.js'
 import { useApp } from '../../contexts/AppContext.jsx'
@@ -59,8 +59,6 @@ export function AudioPlayer({ text, language = 'en-IN' }) {
       return
     }
 
-    // Auto mode: use browser Indian-language voice immediately if available,
-    // otherwise fall back to backend Indian-language TTS service.
     if (ttsProvider === 'auto') {
       const playedInBrowser = await playBrowserSpeech(true)
       if (playedInBrowser) return
@@ -78,7 +76,6 @@ export function AudioPlayer({ text, language = 'en-IN' }) {
     setLoading(false)
 
     if (err || !(data instanceof Blob)) {
-      // Fallback to browser SpeechSynthesis if backend TTS is offline
       const ok = await playBrowserSpeech(false)
       if (!ok) {
         setError('TTS offline')
@@ -102,20 +99,33 @@ export function AudioPlayer({ text, language = 'en-IN' }) {
         type="button"
         onClick={handlePlay}
         disabled={loading}
-        className="inline-flex items-center gap-1.5 text-xs font-medium text-indigo-600 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 px-2.5 py-1 rounded-md transition-colors cursor-pointer disabled:opacity-50"
+        className={`tactile-press inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider px-2.5 py-1 rounded-sm border transition-colors cursor-pointer disabled:opacity-50 ${
+          playing
+            ? 'text-accent-ink bg-accent/10 border-accent/40'
+            : 'text-ink-muted hover:text-ink-primary bg-canvas hover:bg-surface border-subtle'
+        }`}
       >
         {loading ? (
-          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          <span className="w-2.5 h-2.5 bg-accent animate-pulse" />
+        ) : playing ? (
+          <span className="inline-flex items-end gap-0.5 h-3 px-0.5" aria-hidden="true">
+            <span className="w-[2px] h-2.5 bg-accent eq-bar" />
+            <span className="w-[2px] h-3 bg-accent eq-bar" />
+            <span className="w-[2px] h-2 bg-accent eq-bar" />
+            <span className="w-[2px] h-2.5 bg-accent eq-bar" />
+          </span>
         ) : audioUrl ? (
-          <RotateCcw className="w-3.5 h-3.5" />
+          <RotateCcw className="w-3 h-3" />
         ) : (
-          <Volume2 className="w-3.5 h-3.5" />
+          <Volume2 className="w-3 h-3" />
         )}
-        {loading ? 'Generating audio...' : playing ? 'Playing...' : audioUrl ? 'Replay' : 'Listen'}
+        <span>
+          {loading ? 'Synthesizing' : playing ? 'Speaking' : audioUrl ? 'Replay' : 'Listen'}
+        </span>
       </button>
 
       {error && (
-        <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
+        <span className="inline-flex items-center gap-1 font-mono text-[11px] text-ink-muted">
           <AlertCircle className="w-3 h-3" /> {error}
         </span>
       )}

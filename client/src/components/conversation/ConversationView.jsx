@@ -1,9 +1,8 @@
 import { useState, useEffect } from 'react'
-import { Send, FileText, Sparkles } from 'lucide-react'
+import { Send, FileText } from 'lucide-react'
 import { useAudioRecorder } from '../../hooks/useAudioRecorder.js'
 import { transcribeAudio } from '../../api/conversations.js'
 import { MicrophoneButton } from '../voice/MicrophoneButton.jsx'
-import { WaveformDisplay } from '../voice/WaveformDisplay.jsx'
 import { AudioPlayer } from '../voice/AudioPlayer.jsx'
 import { Button } from '../common/Button.jsx'
 
@@ -17,16 +16,6 @@ export function ConversationView({
 }) {
   const [inputText, setInputText] = useState('')
   const [transcribing, setTranscribing] = useState(false)
-  const { isRecording, startRecording, stopRecording, duration, audioLevel, error: micError } = useAudioRecorder()
-
-  const handleStopAndTranscribe = async () => {
-    stopRecording()
-  }
-
-  // Handle recording stop via a wrapper so we get the blob cleanly
-  const handleMicStart = async () => {
-    await startRecording()
-  }
 
   const handleSendText = async (e) => {
     e?.preventDefault()
@@ -36,79 +25,77 @@ export function ConversationView({
     await onSendMessage(text)
   }
 
-  const handleVoiceReply = async (blob) => {
-    if (!blob) return
-    setTranscribing(true)
-    const { data } = await transcribeAudio(blob, language)
-    setTranscribing(false)
-    if (data?.text) {
-      setInputText(data.text)
-    }
-  }
-
   return (
-    <div className="flex flex-col bg-white border border-slate-200 rounded-xl overflow-hidden">
-      <div className="px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/50">
+    <div className="relative flex flex-col bg-elevated border border-subtle rounded-sm overflow-hidden">
+      {(sending || generatingScope || transcribing) && (
+        <div className="absolute top-0 inset-x-0 h-[2px] bg-subtle overflow-hidden z-20">
+          <div className="w-1/2 h-full bg-accent api-beam" />
+        </div>
+      )}
+
+      <div className="px-5 py-4 border-b border-subtle flex flex-wrap items-center justify-between gap-3 bg-surface/70">
         <div>
-          <h3 className="text-sm font-semibold text-slate-900">Requirement Clarification</h3>
-          <p className="text-xs text-slate-500">Answer BoloBrief&apos;s questions by voice or text before generating your scope.</p>
+          <h3 className="font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-primary">
+            Clarification Transcript
+          </h3>
+          <p className="text-xs text-ink-muted mt-0.5">
+            Answer follow-up questions by voice or text before locking your scope agreement.
+          </p>
         </div>
         {onGenerateScope && (
-          <Button size="sm" onClick={onGenerateScope} disabled={generatingScope || messages.length === 0}>
+          <Button variant="accent" size="sm" onClick={onGenerateScope} disabled={generatingScope || messages.length === 0}>
             <FileText className="w-3.5 h-3.5" />
             {generatingScope ? 'Generating Scope...' : 'Generate Scope Document'}
           </Button>
         )}
       </div>
 
-      <div className="p-5 space-y-4 max-h-[460px] overflow-y-auto">
-        {messages.map((msg) => {
+      <div className="divide-y divide-subtle max-h-[480px] overflow-y-auto">
+        {messages.map((msg, idx) => {
           const isUser = msg.role === 'user'
           return (
-            <div key={msg.id} className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
-              <div
-                className={`max-w-[82%] rounded-xl px-4 py-3 text-sm leading-relaxed space-y-2 ${
-                  isUser
-                    ? 'bg-indigo-600 text-white'
-                    : 'bg-slate-100 text-slate-800 border border-slate-200/70'
-                }`}
-              >
+            <div
+              key={msg.id}
+              className={`px-5 py-4 animate-fade-in ${
+                isUser ? 'bg-canvas' : 'bg-elevated'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <span
+                  className={`font-mono text-[10px] font-semibold uppercase tracking-widest ${
+                    isUser ? 'text-ink-muted' : 'text-accent-ink'
+                  }`}
+                >
+                  [{String(idx + 1).padStart(2, '0')}] {isUser ? 'CLIENT BRIEF / REPLY' : 'BOLOBRIEF PARTNER'}
+                </span>
                 {!isUser && (
-                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-indigo-600 uppercase tracking-wide">
-                    <Sparkles className="w-3 h-3" /> BoloBrief AI
-                  </div>
-                )}
-                <p className="whitespace-pre-wrap">{msg.content}</p>
-                {!isUser && (
-                  <div className="pt-1">
-                    <AudioPlayer text={msg.content} language={msg.language || language} />
-                  </div>
+                  <AudioPlayer text={msg.content} language={msg.language || language} />
                 )}
               </div>
+              <p className="text-sm text-ink-primary leading-relaxed whitespace-pre-wrap max-w-[68ch]">
+                {msg.content}
+              </p>
             </div>
           )
         })}
 
         {sending && (
-          <div className="flex justify-start">
-            <div className="bg-slate-100 border border-slate-200/70 rounded-xl px-4 py-3 flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-slate-400 typing-dot" />
-              <span className="w-2 h-2 rounded-full bg-slate-400 typing-dot" />
-              <span className="w-2 h-2 rounded-full bg-slate-400 typing-dot" />
+          <div className="px-5 py-4 bg-elevated animate-fade-in">
+            <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-widest text-ink-muted">
+              <span className="w-1.5 h-1.5 bg-accent animate-pulse" />
+              <span>Analyzing reply &amp; preparing next question...</span>
             </div>
           </div>
         )}
       </div>
 
-      <form onSubmit={handleSendText} className="p-4 border-t border-slate-100 bg-slate-50/40 space-y-3">
-        {micError && <p className="text-xs text-rose-600">{micError}</p>}
-        {isRecording && <WaveformDisplay audioLevel={audioLevel} isRecording={isRecording} />}
-
+      <form onSubmit={handleSendText} className="p-4 border-t border-subtle bg-surface/60">
         <div className="flex items-end gap-3">
           <div className="shrink-0">
             <VoiceReplyButton
               language={language}
               onTranscript={(t) => setInputText((prev) => (prev ? `${prev} ${t}` : t))}
+              onProcessingChange={setTranscribing}
               disabled={sending || transcribing}
             />
           </div>
@@ -123,11 +110,11 @@ export function ConversationView({
                 handleSendText()
               }
             }}
-            placeholder="Reply by speaking or typing your answer..."
-            className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 resize-none"
+            placeholder={transcribing ? 'Transcribing your voice reply...' : 'Reply by speaking or typing your answer...'}
+            className="flex-1 rounded-sm border border-subtle bg-elevated px-3 py-2 text-sm text-ink-primary placeholder:text-ink-muted focus:outline-none focus:border-accent resize-none transition-colors"
           />
 
-          <Button type="submit" disabled={!inputText.trim() || sending}>
+          <Button type="submit" disabled={!inputText.trim() || sending} aria-label="Send reply" className="h-10 px-3.5">
             <Send className="w-4 h-4" />
           </Button>
         </div>
@@ -136,7 +123,7 @@ export function ConversationView({
   )
 }
 
-function VoiceReplyButton({ language, onTranscript, disabled }) {
+function VoiceReplyButton({ language, onTranscript, onProcessingChange, disabled }) {
   const { isRecording, startRecording, stopRecording, audioBlob, duration, error } = useAudioRecorder()
   const [processing, setProcessing] = useState(false)
   const [lastBlob, setLastBlob] = useState(null)
@@ -146,13 +133,15 @@ function VoiceReplyButton({ language, onTranscript, disabled }) {
     let cancelled = false
     setLastBlob(audioBlob)
     setProcessing(true)
+    onProcessingChange?.(true)
     transcribeAudio(audioBlob, language).then(({ data }) => {
       if (cancelled) return
       setProcessing(false)
+      onProcessingChange?.(false)
       if (data?.text) onTranscript(data.text)
     })
     return () => { cancelled = true }
-  }, [audioBlob, lastBlob, isRecording, language, onTranscript])
+  }, [audioBlob, lastBlob, isRecording, language, onTranscript, onProcessingChange])
 
   return (
     <div title={error || 'Speak your reply'}>

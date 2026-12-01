@@ -1,17 +1,18 @@
 import { Link, useLocation } from 'react-router-dom'
-import { LayoutDashboard, Mic, Settings, ShieldCheck, Menu, X } from 'lucide-react'
+import { LayoutGrid, AudioWaveform, SlidersHorizontal, Menu, X, Command } from 'lucide-react'
 import { useState } from 'react'
 import { useApp } from '../../contexts/AppContext.jsx'
+import { ThemeToggle } from '../common/ThemeToggle.jsx'
 
-export function Sidebar() {
+export function Sidebar({ onOpenCommand }) {
   const location = useLocation()
-  const { demoMode, serviceStatus } = useApp()
+  const { serviceStatus } = useApp()
   const [mobileOpen, setMobileOpen] = useState(false)
 
   const navItems = [
-    { to: '/', label: 'Projects', icon: LayoutDashboard },
-    { to: '/projects/new', label: 'New Voice Brief', icon: Mic },
-    { to: '/settings', label: 'Settings', icon: Settings },
+    { to: '/', label: 'Projects', code: '01', icon: LayoutGrid },
+    { to: '/projects/new', label: 'New Voice Brief', code: '02', icon: AudioWaveform },
+    { to: '/settings', label: 'Settings', code: '03', icon: SlidersHorizontal },
   ]
 
   const isActive = (path) => {
@@ -19,24 +20,60 @@ export function Sidebar() {
     return location.pathname.startsWith(path)
   }
 
+  const telemetry = [
+    { label: 'LLM ENGINE', ok: serviceStatus.ollama },
+    { label: 'SPEECH STT', ok: serviceStatus.stt },
+    { label: 'VOICE TTS', ok: serviceStatus.tts },
+  ]
+
   const content = (
-    <div className="flex flex-col h-full bg-white border-r border-slate-200 w-64">
-      <div className="px-5 py-5 border-b border-slate-100 flex items-center justify-between">
-        <Link to="/" className="flex items-center gap-2.5" onClick={() => setMobileOpen(false)}>
-          <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white">
-            <ShieldCheck className="w-5 h-5" />
+    <div className="flex flex-col h-full bg-surface border-r border-subtle w-64 transition-colors duration-150">
+      {/* Masthead */}
+      <div className="px-5 py-5 border-b border-subtle flex items-center justify-between">
+        <Link to="/" className="group block" onClick={() => setMobileOpen(false)}>
+          <div className="flex items-center gap-2">
+            <span className="inline-block w-2.5 h-2.5 bg-ink-primary rounded-xs" />
+            <span className="font-editorial text-2xl text-ink-primary leading-none">BoloBrief</span>
           </div>
-          <div>
-            <span className="font-semibold text-slate-900 text-base tracking-tight">BoloBrief</span>
-            <p className="text-[11px] text-slate-500 leading-none">Protect your work</p>
-          </div>
+          <p className="font-mono text-[10px] uppercase tracking-widest text-ink-muted mt-1.5">
+            Voice Scope Ledger
+          </p>
         </Link>
-        <button className="lg:hidden p-1 text-slate-500" onClick={() => setMobileOpen(false)}>
-          <X className="w-5 h-5" />
+        <button
+          type="button"
+          className="lg:hidden p-1.5 rounded-sm text-ink-muted hover:text-ink-primary hover:bg-canvas cursor-pointer"
+          onClick={() => setMobileOpen(false)}
+          aria-label="Close menu"
+        >
+          <X className="w-4 h-4" />
         </button>
       </div>
 
-      <nav className="flex-1 p-3 space-y-1">
+      {/* Command Bar Trigger */}
+      <div className="px-4 pt-4 pb-2">
+        <button
+          type="button"
+          onClick={() => {
+            setMobileOpen(false)
+            onOpenCommand?.()
+          }}
+          className="tactile-press w-full flex items-center justify-between px-3 py-2 bg-elevated border border-subtle hover:border-strong rounded-sm text-xs text-ink-muted hover:text-ink-primary cursor-pointer"
+        >
+          <span className="flex items-center gap-2">
+            <Command className="w-3.5 h-3.5 text-ink-muted" />
+            <span>Quick Jump</span>
+          </span>
+          <kbd className="font-mono text-[10px] px-1.5 py-0.5 bg-surface border border-subtle rounded-xs text-ink-muted">
+            ⌘K
+          </kbd>
+        </button>
+      </div>
+
+      {/* Navigation */}
+      <nav className="flex-1 px-3 py-3 space-y-1">
+        <p className="px-2 pb-1.5 font-mono text-[10px] uppercase tracking-widest text-ink-muted">
+          Workspace
+        </p>
         {navItems.map((item) => {
           const Icon = item.icon
           const active = isActive(item.to)
@@ -45,31 +82,50 @@ export function Sidebar() {
               key={item.to}
               to={item.to}
               onClick={() => setMobileOpen(false)}
-              className={`flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-all duration-150 ${
+              className={`group relative flex items-center justify-between px-3 py-2.5 rounded-sm text-sm transition-colors duration-150 border ${
                 active
-                  ? 'bg-indigo-50 text-indigo-700'
-                  : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                  ? 'bg-elevated text-ink-primary font-semibold border-subtle'
+                  : 'text-ink-muted border-transparent hover:bg-canvas/60 hover:text-ink-primary'
               }`}
             >
-              <Icon className={`w-4 h-4 ${active ? 'text-indigo-600' : 'text-slate-400'}`} />
-              {item.label}
+              {active && (
+                <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] bg-ink-primary" />
+              )}
+              <span className="flex items-center gap-2.5">
+                <Icon className={`w-4 h-4 ${active ? 'text-ink-primary' : 'text-ink-muted group-hover:text-ink-primary'}`} />
+                <span>{item.label}</span>
+              </span>
+              <span className="font-mono text-[10px] text-ink-muted">{item.code}</span>
             </Link>
           )
         })}
       </nav>
 
-      <div className="p-4 border-t border-slate-100 space-y-2 text-xs text-slate-500">
+      {/* Theme & Local Engine Telemetry */}
+      <div className="p-4 border-t border-subtle bg-surface space-y-3">
         <div className="flex items-center justify-between">
-          <span>AI Engine (LLM)</span>
-          <span className={`w-2 h-2 rounded-full ${serviceStatus.ollama ? 'bg-emerald-500' : 'bg-amber-400'}`} />
+          <span className="font-mono text-[10px] uppercase tracking-widest text-ink-muted">
+            Appearance
+          </span>
+          <ThemeToggle />
         </div>
-        <div className="flex items-center justify-between">
-          <span>Speech (STT)</span>
-          <span className={`w-2 h-2 rounded-full ${serviceStatus.stt ? 'bg-emerald-500' : 'bg-slate-300'}`} />
-        </div>
-        <div className="flex items-center justify-between">
-          <span>Voice (TTS)</span>
-          <span className={`w-2 h-2 rounded-full ${serviceStatus.tts ? 'bg-emerald-500' : 'bg-slate-300'}`} />
+
+        <div className="pt-2.5 border-t border-subtle space-y-2">
+          <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-widest text-ink-muted">
+            <span>Local Stack</span>
+            <span className="text-ink-primary">OFFLINE-READY</span>
+          </div>
+          <div className="divide-y divide-subtle">
+            {telemetry.map((t) => (
+              <div key={t.label} className="py-1.5 flex items-center justify-between font-mono text-[11px]">
+                <span className="text-ink-muted">{t.label}</span>
+                <span className={`inline-flex items-center gap-1.5 ${t.ok ? 'text-[var(--status-success)]' : 'text-ink-muted'}`}>
+                  <span className={`w-1.5 h-1.5 rounded-full ${t.ok ? 'bg-[var(--status-success)]' : 'bg-[var(--status-warning)]'}`} />
+                  {t.ok ? 'ONLINE' : 'DEMO'}
+                </span>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </div>
@@ -77,22 +133,28 @@ export function Sidebar() {
 
   return (
     <>
-      <button
-        onClick={() => setMobileOpen(true)}
-        className="lg:hidden fixed top-3 left-3 z-40 p-2 rounded-lg bg-white border border-slate-200 shadow-xs text-slate-700"
-        aria-label="Open menu"
-      >
-        <Menu className="w-5 h-5" />
-      </button>
+      <div className="lg:hidden fixed top-3.5 left-3.5 right-3.5 z-40 flex items-center justify-between pointer-events-none">
+        <button
+          type="button"
+          onClick={() => setMobileOpen(true)}
+          className="pointer-events-auto p-2 rounded-sm bg-elevated border border-strong text-ink-primary tactile-press cursor-pointer"
+          aria-label="Open menu"
+        >
+          <Menu className="w-4 h-4" />
+        </button>
+        <div className="pointer-events-auto">
+          <ThemeToggle />
+        </div>
+      </div>
 
       {mobileOpen && (
         <div className="lg:hidden fixed inset-0 z-50 flex">
-          <div className="fixed inset-0 bg-slate-900/30" onClick={() => setMobileOpen(false)} />
-          <div className="relative z-10">{content}</div>
+          <div className="fixed inset-0 bg-black/45" onClick={() => setMobileOpen(false)} />
+          <div className="relative z-10 animate-fade-in">{content}</div>
         </div>
       )}
 
-      <aside className="hidden lg:block shrink-0">{content}</aside>
+      <aside className="hidden lg:block shrink-0 sticky top-0 h-screen">{content}</aside>
     </>
   )
 }

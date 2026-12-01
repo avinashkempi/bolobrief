@@ -127,24 +127,29 @@ export default function ChangeRequest() {
 
   return (
     <div className="space-y-6 animate-fade-in">
-      <div>
-        <Link to={`/projects/${id}`} className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-900">
+      <div className="pb-4 border-b border-subtle">
+        <Link to={`/projects/${id}`} className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-wider text-ink-muted hover:text-ink-primary">
           <ArrowLeft className="w-3.5 h-3.5" /> Back to {project?.name}
         </Link>
-        <h1 className="text-2xl font-bold text-slate-900 mt-1">New Client Request (Scope Creep Check)</h1>
-        <p className="text-sm text-slate-500 mt-1">
-          Speak or paste the client&apos;s new ask. BoloBrief will compare it against your approved scope baseline.
+        <p className="font-mono text-[11px] uppercase tracking-widest text-ink-muted mt-3">
+          SCOPE CREEP EVALUATION
+        </p>
+        <h1 className="font-editorial text-4xl text-ink-primary mt-1">
+          New Client Request
+        </h1>
+        <p className="text-sm text-ink-muted mt-1">
+          Speak or paste the client&apos;s new ask. BoloBrief will compare it against your locked v{approvedScope?.version || 1} baseline.
         </p>
       </div>
 
       {(error || micError) && (
-        <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 text-sm text-rose-700">
+        <div className="bg-rose-500/10 border border-rose-500/30 rounded-sm p-3.5 text-sm text-[var(--status-danger)]">
           {error || micError}
         </div>
       )}
 
       {step === 'record' && (
-        <Card className="py-10 flex flex-col items-center justify-center space-y-6 text-center">
+        <Card className="studio-grid py-14 flex flex-col items-center justify-center space-y-6 text-center">
           <MicrophoneButton
             state={processingAudio ? 'processing' : isRecording ? 'recording' : 'idle'}
             duration={duration}
@@ -153,15 +158,15 @@ export default function ChangeRequest() {
             idleLabel="Tap to record the client's new request"
           />
           <WaveformDisplay audioLevel={audioLevel} isRecording={isRecording} />
-          <div className="max-w-md text-xs text-slate-400 bg-slate-50 rounded-lg px-4 py-2.5 border border-slate-100">
-            Tip: Describe any new features, timeline changes, or additions the client asked for.
+          <div className="max-w-md font-mono text-[11px] text-ink-muted bg-canvas rounded-sm px-3.5 py-2 border border-subtle">
+            TIP: Describe any new features, timeline shifts, or additions requested.
           </div>
           <button
             type="button"
             onClick={() => setStep('review')}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-indigo-600 cursor-pointer"
+            className="tactile-press inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-wider text-ink-muted hover:text-ink-primary px-3 py-1.5 rounded-sm border border-transparent hover:border-subtle transition-colors cursor-pointer"
           >
-            <Keyboard className="w-3.5 h-3.5" /> Or type the new request
+            <Keyboard className="w-3.5 h-3.5" /> Type the new request instead
           </button>
         </Card>
       )}
@@ -183,7 +188,7 @@ export default function ChangeRequest() {
           />
           {analyzing && (
             <Card>
-              <LoadingSpinner label="Comparing request against approved scope baseline..." />
+              <LoadingSpinner label="Comparing request against approved baseline..." />
             </Card>
           )}
         </>

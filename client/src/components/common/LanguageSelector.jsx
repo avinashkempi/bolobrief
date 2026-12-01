@@ -12,15 +12,18 @@ export const SUPPORTED_LANGUAGES = [
 
 export function LanguageSelector({ value, onChange, className = '' }) {
   return (
-    <div className={`inline-flex items-center gap-2 ${className}`}>
-      <Languages className="w-4 h-4 text-slate-400 shrink-0" />
+    <div
+      className={`inline-flex items-center gap-2 bg-elevated border border-subtle hover:border-strong rounded-sm px-2.5 py-1.5 transition-colors duration-150 ${className}`}
+    >
+      <Languages className="w-3.5 h-3.5 text-accent shrink-0" />
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
+        aria-label="Select language"
+        className="bg-transparent text-xs font-medium text-ink-primary focus:outline-none cursor-pointer pr-1"
       >
         {SUPPORTED_LANGUAGES.map((lang) => (
-          <option key={lang.code} value={lang.code}>
+          <option key={lang.code} value={lang.code} className="bg-elevated text-ink-primary">
             {lang.label}
           </option>
         ))}
