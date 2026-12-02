@@ -19,3 +19,7 @@ export function updateRequirement(projectId, reqId, payload) {
 export function deleteProject(id) {
   return del(`/projects/${id}`)
 }
+
+export function exportProject(id) {
+  return get(`/projects/${id}/export`)
+}

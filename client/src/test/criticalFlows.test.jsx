@@ -3,11 +3,19 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { ChangeRequestCard } from '../components/changes/ChangeRequestCard.jsx'
 import ProjectView from '../pages/ProjectView.jsx'
+import ReviewPage from '../pages/ReviewPage.jsx'
 import * as projectsApi from '../api/projects.js'
+import * as reviewApi from '../api/review.js'
 
 vi.mock('../api/projects.js', () => ({
   getProject: vi.fn(),
   updateRequirement: vi.fn(),
+  exportProject: vi.fn(),
+}))
+
+vi.mock('../api/review.js', () => ({
+  getPublicReview: vi.fn(),
+  submitPublicReview: vi.fn(),
 }))
 
 vi.mock('../api/conversations.js', () => ({
@@ -134,6 +142,98 @@ describe('Critical Frontend UI Flows', () => {
         priority: 'high',
         provenance: 'confirmed',
       })
+    })
+  })
+
+  it('ProjectView exports project JSON when Export JSON is clicked', async () => {
+    projectsApi.getProject.mockResolvedValue({
+      data: {
+        project: { id: 'p-1', name: 'Export Test', status: 'draft', language: 'en-IN' },
+        messages: [],
+        requirements: [],
+        scope_versions: [],
+        change_requests: [],
+      },
+      error: null,
+    })
+    projectsApi.exportProject.mockResolvedValue({
+      data: { exported_at: '2026-12-02T00:00:00Z', project: { id: 'p-1', name: 'Export Test' } },
+      error: null,
+    })
+    const origCreate = URL.createObjectURL
+    const origRevoke = URL.revokeObjectURL
+    URL.createObjectURL = vi.fn(() => 'blob:mock-url')
+    URL.revokeObjectURL = vi.fn()
+
+    try {
+      render(
+        <MemoryRouter initialEntries={['/projects/p-1']}>
+          <Routes>
+            <Route path="/projects/:id" element={<ProjectView />} />
+          </Routes>
+        </MemoryRouter>
+      )
+
+      await waitFor(() => {
+        expect(screen.getByText('Export Test')).toBeInTheDocument()
+      })
+
+      fireEvent.click(screen.getByRole('button', { name: /Export project JSON/i }))
+      await waitFor(() => {
+        expect(projectsApi.exportProject).toHaveBeenCalledWith('p-1')
+        expect(URL.createObjectURL).toHaveBeenCalled()
+        expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:mock-url')
+      })
+    } finally {
+      URL.createObjectURL = origCreate
+      URL.revokeObjectURL = origRevoke
+    }
+  })
+
+  it('ReviewPage renders read-only scope snapshot and submits attributed feedback', async () => {
+    reviewApi.getPublicReview.mockResolvedValue({
+      data: {
+        project: { id: 'p-1', name: 'Client Portal', language: 'en-IN' },
+        scope: {
+          version: 1,
+          status: 'approved',
+          content: {
+            project_overview: 'Client portal overview',
+            deliverables: ['Auth & Dashboard'],
+            exclusions: ['Mobile app'],
+            assumptions: ['Client provides logo'],
+          },
+        },
+        link: { allow_decision: true, expires_at: '2026-12-10T00:00:00Z' },
+        responses: [],
+      },
+      error: null,
+    })
+    reviewApi.submitPublicReview.mockResolvedValue({
+      data: { response: { id: 'rr-1', reviewer_name: 'Asha', decision: 'comment' } },
+      error: null,
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/review/abc123']}>
+        <Routes>
+          <Route path="/review/:token" element={<ReviewPage />} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    await waitFor(() => {
+      expect(screen.getByText('Client Portal')).toBeInTheDocument()
+    })
+    expect(screen.getByText('Client portal overview')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByPlaceholderText(/e\.g\./i), { target: { value: 'Asha' } })
+    fireEvent.click(screen.getByRole('button', { name: /Submit/i }))
+
+    await waitFor(() => {
+      expect(reviewApi.submitPublicReview).toHaveBeenCalledWith('abc123', expect.objectContaining({
+        reviewer_name: 'Asha',
+      }))
     })
   })
 })

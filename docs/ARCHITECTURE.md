@@ -116,7 +116,8 @@ All routes are wrapped in `AppShell` (`client/src/components/layout/AppShell.jsx
 2. `express.json({ limit: '10mb' })` — JSON body parser.
 3. `multer` — Configured with shared `audioFileFilter` (`server/src/utils/audioUpload.js`) in `transcription.js` (`MAX_UPLOAD_SIZE`, default 25 MB) and `settings.js` (10 MB limit).
 4. `validateBody(rules)` and `requireParam(...params)` (`server/src/middleware/validate.js`) — Lightweight request validation returning `400 VALIDATION_ERROR` or `400 MISSING_PARAM`.
-5. `errorHandler` (`server/src/middleware/errorHandler.js`) — Global Express error handler returning `{ error: { message, code, details? } }`.
+5. `createRateLimiter` (`server/src/middleware/rateLimit.js`) — Configurable in-memory fixed-window rate limiter on `/api` (`RATE_LIMIT_WINDOW_MS`, `RATE_LIMIT_MAX`) returning `429 RATE_LIMITED` and `X-RateLimit-*` headers.
+6. `errorHandler` (`server/src/middleware/errorHandler.js`) — Global Express error handler returning `{ error: { message, code, details? } }`.
 
 *Note:* Static `/uploads` hosting is intentionally disabled so persisted voice-reference recordings are never exposed over HTTP.
 
@@ -130,6 +131,7 @@ All routes are wrapped in `AppShell` (`client/src/components/layout/AppShell.jsx
 - `GET /api/projects` — Lists all projects with `requirement_count`, `change_count`, `latest_scope_status`, and `latest_scope_version`.
 - `POST /api/projects` — Creates a project (`name` required, `description`, `language` default `'en-IN'`). Returns `201`.
 - `GET /api/projects/:id` — Returns `{ project, conversations, messages, requirements, scope_versions, change_requests }`.
+- `GET /api/projects/:id/export` — Exports the complete project bundle (`project`, `conversations`, `messages`, `requirements`, `scope_versions`, `change_requests`, `investigations`, `review_responses`) as a downloadable JSON attachment.
 - `PUT /api/projects/:id` — Updates `name`, `description`, `language`, `status`.
 - `PATCH /api/projects/:projectId/requirements/:reqId` — Updates a requirement's `provenance` (`confirmed`, `inferred`, `assumed`, `client-approved`), `status`, `priority`, or `description`.
 - `DELETE /api/projects/:id` — Deletes project and cascades.

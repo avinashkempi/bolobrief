@@ -16,6 +16,13 @@ Record durable decisions here so the agent does not repeatedly revisit settled c
 
 ## Architecture & Security Decisions
 
+### DEC-009 — Zero-dependency in-memory rate limiting & JSON project data export
+- **Date:** 2026-12-02
+- **Status:** ACCEPTED
+- **Context:** Phase 7 hardening required API rate limiting and per-project data export without adding unnecessary external dependencies or breaking single-node local deployment.
+- **Decision:** Implement `createRateLimiter` (`server/src/middleware/rateLimit.js`) as a configurable fixed-window in-memory limiter (`RATE_LIMIT_WINDOW_MS`, `RATE_LIMIT_MAX`) returning `429 RATE_LIMITED` with standard `X-RateLimit-*` headers, and add `GET /api/projects/:id/export` returning a complete project JSON bundle with `Content-Disposition: attachment`.
+- **Consequences:** Single-instance deployments are protected from request bursts without Redis or extra npm packages; multi-instance deployments would need a shared store later.
+
 ### DEC-008 — Read-only Technical Feasibility Investigator & Tokenized Stakeholder Review Links
 - **Date:** 2026-12-01
 - **Status:** ACCEPTED

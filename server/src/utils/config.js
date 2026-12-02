@@ -55,6 +55,12 @@ const config = {
   // Demo mode: 'auto' | 'on' | 'off'
   demoMode: process.env.DEMO_MODE || 'auto',
 
+  // Rate limiting
+  rateLimit: {
+    windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS, 10) || 60_000,
+    max: process.env.RATE_LIMIT_MAX !== undefined ? parseInt(process.env.RATE_LIMIT_MAX, 10) : 120,
+  },
+
   // Paths & Uploads
   uploadDir: resolve(process.env.UPLOAD_DIR || './uploads'),
   maxUploadSizeBytes: parseInt(process.env.MAX_UPLOAD_SIZE, 10) || 25 * 1024 * 1024,

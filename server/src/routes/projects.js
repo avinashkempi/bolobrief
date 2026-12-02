@@ -87,6 +87,62 @@ router.get('/:id', requireParam('id'), (req, res, next) => {
   }
 });
 
+// GET /api/projects/:id/export — export full project bundle as JSON
+router.get('/:id/export', requireParam('id'), (req, res, next) => {
+  try {
+    const db = getDb();
+    const project = db.prepare('SELECT * FROM projects WHERE id = ?').get(req.params.id);
+    if (!project) {
+      return res.status(404).json({ error: { message: 'Project not found', code: 'NOT_FOUND' } });
+    }
+
+    const conversations = db.prepare('SELECT * FROM conversations WHERE project_id = ? ORDER BY created_at ASC').all(project.id);
+    const messages = db.prepare(`
+      SELECT m.* FROM messages m
+      JOIN conversations c ON m.conversation_id = c.id
+      WHERE c.project_id = ?
+      ORDER BY m.created_at ASC
+    `).all(project.id);
+    const requirements = db.prepare('SELECT * FROM requirements WHERE project_id = ? ORDER BY created_at ASC').all(project.id);
+    const scope_versions = db.prepare('SELECT * FROM scope_versions WHERE project_id = ? ORDER BY version DESC').all(project.id)
+      .map((sv) => ({ ...sv, content: JSON.parse(sv.content) }));
+    const change_requests = db.prepare('SELECT * FROM change_requests WHERE project_id = ? ORDER BY created_at DESC').all(project.id)
+      .map((cr) => ({
+        ...cr,
+        analysis: JSON.parse(cr.analysis),
+        change_document: cr.change_document ? JSON.parse(cr.change_document) : null,
+      }));
+    const investigations = db.prepare('SELECT * FROM investigations WHERE project_id = ? ORDER BY created_at DESC').all(project.id)
+      .map((inv) => ({
+        ...inv,
+        report: JSON.parse(inv.report),
+      }));
+    const review_responses = db.prepare(`
+      SELECT rr.id, rr.review_link_id, rr.reviewer_name, rr.decision, rr.comment, rr.created_at
+      FROM review_responses rr
+      JOIN review_links rl ON rr.review_link_id = rl.id
+      WHERE rl.project_id = ?
+      ORDER BY rr.created_at DESC
+    `).all(project.id);
+
+    const safeName = (project.name || 'project').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'project';
+    res.setHeader('Content-Disposition', `attachment; filename="bolobrief-${safeName}.json"`);
+    res.json({
+      exported_at: new Date().toISOString(),
+      project,
+      conversations,
+      messages,
+      requirements,
+      scope_versions,
+      change_requests,
+      investigations,
+      review_responses,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // PUT /api/projects/:id — update project
 router.put('/:id', requireParam('id'), (req, res, next) => {
   try {

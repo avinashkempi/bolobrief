@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useParams, useSearchParams, Link, useNavigate } from 'react-router-dom'
-import { ArrowLeft, MessageSquare, FileText, AlertTriangle, LayoutList, Plus, Pencil, Check, X, Layers, SearchCode } from 'lucide-react'
-import { getProject, updateRequirement } from '../api/projects.js'
+import { ArrowLeft, MessageSquare, FileText, AlertTriangle, LayoutList, Plus, Pencil, Check, X, Layers, SearchCode, Download } from 'lucide-react'
+import { getProject, updateRequirement, exportProject } from '../api/projects.js'
 import { groupRequirementsByCategory, detectRequirementIssues } from '../utils/requirementAnalysis.js'
 import { sendMessage } from '../api/conversations.js'
 import { generateScope } from '../api/scope.js'
@@ -25,6 +25,7 @@ export default function ProjectView() {
   const [error, setError] = useState(null)
   const [sendingMsg, setSendingMsg] = useState(false)
   const [generatingScope, setGeneratingScope] = useState(false)
+  const [exporting, setExporting] = useState(false)
   const [groupByCategory, setGroupByCategory] = useState(true)
   const [editingReqId, setEditingReqId] = useState(null)
   const [editDraft, setEditDraft] = useState({ description: '', category: 'feature', priority: 'medium', provenance: 'inferred' })
@@ -248,6 +249,24 @@ export default function ProjectView() {
     }
   }
 
+  const handleExportProject = async () => {
+    setExporting(true)
+    const { data: bundle, error: err } = await exportProject(id)
+    setExporting(false)
+    if (err || !bundle) {
+      setError(typeof err === 'string' ? err : err?.message || 'Export failed')
+      return
+    }
+    const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    const safeName = (project?.name || 'project').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'project'
+    a.href = url
+    a.download = `bolobrief-${safeName}.json`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
   const tabs = [
     { id: 'overview', label: 'Overview', icon: LayoutList },
     { id: 'conversation', label: `Clarification (${messages.length})`, icon: MessageSquare },
@@ -271,6 +290,9 @@ export default function ProjectView() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Button variant="secondary" onClick={handleExportProject} disabled={exporting} aria-label="Export project JSON">
+            <Download className="w-4 h-4" /> {exporting ? 'Exporting...' : 'Export JSON'}
+          </Button>
           {latestScope ? (
             <Link to={`/projects/${id}/scope`}>
               <Button variant="secondary">

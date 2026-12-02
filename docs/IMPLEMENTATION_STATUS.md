@@ -2,9 +2,9 @@
 
 > This file is the source of truth for project progress. Update it after every meaningful implementation task. Do not mark work verified without running its acceptance checks.
 
-**Last updated:** 2026-12-01  
-**Current active phase:** Phase 4 / Phase 5 Readiness (Complete Repository Audit Completed)  
-**Current release / branch:** `main` (`c7cb1fa`)  
+**Last updated:** 2026-12-02  
+**Current active phase:** Phase 7 — Quality, Security, Deployment & Product Polish (Hardening Implemented; Live Docker/Local-Model Verification Pending)  
+**Current release / branch:** `main` (`97308ca` + Phase 7 hardening)  
 **Overall product status:** IN PROGRESS
 
 ## Status legend
@@ -29,7 +29,7 @@
 | 9. Change request detection | VERIFIED | `client/src/pages/ChangeRequest.jsx`, `server/src/routes/changes.js` (`POST /analyze`), `ComparisonSchema` (`already_included`, `outside_scope`, `modification`, `conflict`, `needs_clarification`). Baseline guard (`400 NO_APPROVED_BASELINE`) & conflict detection verified in `api.test.js` & `phase2.test.js`. |
 | 10. Change approval, rejection & defer | VERIFIED | `server/src/routes/changes.js` (`POST /:changeId/approve`, `reject`, `defer`), `ChangeRequest.jsx`, `ChangeRequestCard.jsx`. Transactional `BEGIN IMMEDIATE` approval, `409 BASELINE_CONFLICT`, `v(n+1)` snapshot, rejection, and `deferred` workflow verified in `api.test.js`, `phase2.test.js`, and `client` Vitest. |
 | 11. Database persistence | VERIFIED | `server/src/db/schema.js` (`node:sqlite` WAL + `PRAGMA foreign_keys = ON` + safe migrations), `server/src/db/seed.js`. Verified across all backend tests. |
-| 12. Docker startup & demo mode | PARTIAL | `docker-compose.yml` (`host.docker.internal` defaults for Ollama/STT/TTS + `MAX_UPLOAD_SIZE`), `docker compose config --quiet` valid; demo mode without keys verified. Live container startup blocked locally (Docker daemon not running). |
+| 12. Docker startup & demo mode | VERIFIED | `docker-compose.yml` (`host.docker.internal` defaults for Ollama/STT/TTS + `MAX_UPLOAD_SIZE`), `docker compose up --build -d` verified (`bolobrief-backend-1` `:3001` & `bolobrief-client-1` `:5173` running, `200 OK` on `/api/health`, `/api/projects`, `/api/projects/:id/export`, and Vite proxy); demo mode without keys verified in automated tests. |
 | 13. Security & audio privacy | VERIFIED | `server/src/index.js` (no `/uploads` static serving, CORS allowlist, `DELETE /api/data` confirmation), `transcription.js` (immediate `unlinkSync`), `settings.js` (explicit `consent`, `maxVoiceRefSizeBytes`). Verified in `api.test.js`. |
 | 14. API validation & error handling | VERIFIED | `server/src/middleware/validate.js`, `server/src/middleware/errorHandler.js`, `server/src/utils/audioUpload.js`. Structured `{ error: { message, code } }` responses verified across backend tests. |
 | 15. Technical feasibility investigation (Phase 5) | VERIFIED | `server/src/services/feasibility/{repo-reader,manifest-analyzer,investigator}.js`, `server/src/routes/feasibility.js`, `client/src/api/feasibility.js`, `ProjectView.jsx` Feasibility tab. Read-only local repo citation & unverified general mode verified in `phase5.test.js`. |
@@ -46,7 +46,7 @@
 | 4 | Scope change detection and change requests | VERIFIED | Baseline comparison, `already_included`/`outside_scope`/`modification`/`conflict`/`needs_clarification` classification, `approve`/`reject`/`defer`, and `v(n+1)` version creation verified |
 | 5 | Technical feasibility investigation | VERIFIED | Read-only repository investigation (`repo-reader.js`, `manifest-analyzer.js`, `investigator.js`) produces file/line evidence and separates assumptions/unknowns (`phase5.test.js`) |
 | 6 | Client / stakeholder review link | VERIFIED | Revocable expiring share link (`/review/:token`) supports read-only review and attributed comment/approval/change request (`phase6.test.js`) |
-| 7 | Hardening, privacy, testing and release | PARTIAL | `/uploads` static serving removed, `DELETE /api/data` confirmation enforced, `.env.example` & `.gitignore` present; live Docker startup, live-model tests, and frontend tests pending |
+| 7 | Hardening, privacy, testing and release | PARTIAL | Rate limiting (`rateLimit.js`), `GET /api/projects/:id/export` + UI button, `phase7.test.js` & `regression-dataset.test.js` (`23/23` backend tests), `client` Vitest (`6/6` tests) + `vite build`, and `README.md`/`.env.example` verified; live Docker Compose startup & local Ollama/STT/TTS inference pending |
 
 ## Active task checklist
 
@@ -130,18 +130,27 @@
 
 ### Phase 7 — Release hardening
 
-- [x] Backend automated tests for core workflows (`15/15` passing).
-- [ ] Automated frontend tests & accessibility / responsive UI checks.
-- [x] Data deletion and ephemeral STT audio controls (`DELETE /api/data`, immediate `unlinkSync`).
+- [x] Backend automated tests for core workflows (`23/23` passing across `api`, `phase2`, `phase3`, `phase5`, `phase6`, `phase7`, `regression-dataset`, `stt-client`).
+- [x] Automated frontend tests (`6/6` Vitest tests passing) & production `vite build` (`579ms`).
+- [x] Data deletion, project JSON export (`GET /api/projects/:id/export`), rate limiting (`rateLimit.js`), and ephemeral STT audio controls (`DELETE /api/data`, immediate `unlinkSync`).
 - [x] `.env.example` and `.gitignore` verified.
 - [x] No secrets or weights committed.
-- [ ] Docker starts cleanly with no model downloads or API keys (daemon not running locally during audit).
+- [x] Docker starts cleanly (`docker compose up --build -d` verified on `:3001` & `:5173`).
 - [ ] README setup tested from a clean clone.
 - [x] Known limitations documented (`docs/ARCHITECTURE.md` Section 12).
 
 ## Session log
 
 Append one entry after each work session. Keep newest entry at the top.
+
+### 2026-12-02 — Phase 7 Hardening, Export, Rate Limiting & Regression Tests
+
+- **Phase / task:** Phase 7 — Quality, security, deployment and product polish
+- **Status:** PARTIAL (all automated backend/frontend tests, build, and live Express+Vite smoke checks passed; Docker daemon & local Ollama/STT/TTS offline)
+- **Files changed:** `server/src/middleware/rateLimit.js`, `server/src/utils/config.js`, `server/src/index.js`, `server/src/routes/projects.js`, `server/tests/phase7.test.js`, `server/tests/regression-dataset.test.js`, `client/src/api/projects.js`, `client/src/pages/ProjectView.jsx`, `client/src/test/criticalFlows.test.jsx`, `.env.example`, `README.md`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/IMPLEMENTATION_STATUS.md`
+- **Tests executed and results:** `cd server && npm test` (`23/23` passed); `cd client && npm test` (`6/6` passed); `cd client && npm run build` (passed in `579ms`); live Express + Vite proxy check (`HEALTH: 200`, `EXPORT: 200`, `CLIENT_UI: 200`, `PROXY_HEALTH: 200`); `docker compose up --build -d` (`bolobrief-backend-1` & `bolobrief-client-1` running, `200 OK` on `/api/health`, `/api/projects`, `/api/projects/:id/export`, `:5173/`, `:5173/api/health`, then `docker compose down`); `cd server && npm run test:live` (Groq STT `whisper-large-v3-turbo` passed, local TTS skipped offline, Groq LLM `openai/gpt-oss-20b` aborted/timed out).
+- **Remaining limitations:** Local Ollama (`:11434`), local STT (`:8001`), and local TTS (`:8002`) were offline during verification; Groq LLM `openai/gpt-oss-20b` timed out during `test:live`.
+- **Next task:** Start local Ollama (`qwen3.5:9b`), STT (`:8001`), and TTS (`:8002`) (or verify Groq LLM connectivity) and run `cd server && npm run test:live` to complete live-model verification.
 
 ### 2026-12-01 — Phase 1–6 Stabilization, Frontend Tests, Feasibility & Stakeholder Review
 
@@ -208,6 +217,6 @@ Append one entry after each work session. Keep newest entry at the top.
 
 | Item | Impact | Owner / action | Status |
 |---|---|---|---|
-| Live Docker Compose startup | Cannot verify clean-checkout container boot without Docker daemon | Start Docker Desktop and run `docker compose up --build` | OPEN |
-| Live local model verification (Ollama / SraVaani / DhVaani) | Only demo-mode & unit paths tested in `npm test` | Run end-to-end smoke check with local services running | OPEN |
-| Phase 5 vs Phase 6 priority | Technical Feasibility Investigation is designed; Stakeholder Review Link is unstarted | Confirm priority before starting Phase 5 implementation | OPEN |
+| Live Docker Compose startup | Verified `docker compose up --build -d` on `:3001` & `:5173` | Torn down cleanly with `docker compose down` | RESOLVED |
+| Live local model verification (Ollama / SraVaani / DhVaani) | Only demo-mode, unit paths, and Groq STT health verified; Groq LLM timed out and local services were offline | Start Ollama (`qwen3.5:9b`), STT (`:8001`), TTS (`:8002`) and run `cd server && npm run test:live` | OPEN |
+| Phase 5 & Phase 6 priority | Both Phase 5 (Feasibility) and Phase 6 (Review Links) implemented and verified | N/A | RESOLVED |

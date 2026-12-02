@@ -8,6 +8,7 @@ import { refreshServiceStatus, isDemoModeForced } from './services/ai-orchestrat
 import { getActiveProviderInfo } from './services/llm.js';
 import { getActiveSttInfo } from './services/stt-client.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import { createRateLimiter } from './middleware/rateLimit.js';
 
 import projectsRouter from './routes/projects.js';
 import transcriptionRouter from './routes/transcription.js';
@@ -37,6 +38,12 @@ export function createApp() {
     },
   }));
   app.use(express.json({ limit: '10mb' }));
+
+  const apiLimiter = createRateLimiter({
+    windowMs: config.rateLimit.windowMs,
+    max: config.rateLimit.max,
+  });
+  app.use('/api', apiLimiter);
 
   // Health endpoint
   app.get('/api/health', async (_req, res) => {
