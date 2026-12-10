@@ -193,4 +193,29 @@ describe('Phase 7 — Security, Rate Limiting, Export & AI Failure Handling', ()
       await new Promise((resolve) => mockOllama.close(resolve));
     }
   });
+
+  it('CORS allows loopback ports and same-host origins while rejecting external origins', async () => {
+    const allowedOrigins = [
+      'http://localhost:5173',
+      'http://localhost:5174',
+      'http://127.0.0.1:4173',
+      'http://[::1]:5173',
+    ];
+
+    for (const origin of allowedOrigins) {
+      const res = await fetch(`${baseUrl}/projects`, {
+        headers: { Origin: origin },
+      });
+      assert.equal(res.status, 200, `Expected 200 for allowed origin ${origin}`);
+      assert.equal(res.headers.get('access-control-allow-origin'), origin);
+    }
+
+    const blockedRes = await fetch(`${baseUrl}/projects`, {
+      headers: { Origin: 'https://evil.example.com' },
+    });
+    assert.equal(blockedRes.status, 403);
+    const body = await blockedRes.json();
+    assert.equal(body.error.code, 'CORS_FORBIDDEN');
+    assert.equal(body.error.message, 'Origin not allowed by CORS');
+  });
 });

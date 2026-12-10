@@ -143,6 +143,15 @@
 
 Append one entry after each work session. Keep newest entry at the top.
 
+### 2026-12-10 — CORS Origin Handling Fix
+
+- **Phase / task:** Phase 7 — Bugfix (`Origin not allowed by CORS`)
+- **Status:** VERIFIED
+- **Files changed:** `server/src/index.js`, `server/tests/phase7.test.js`, `.env.example`, `docs/IMPLEMENTATION_STATUS.md`
+- **Tests executed and results:** `cd server && npm test` (`24/24` passed, including loopback/same-host CORS allowlist & external origin rejection test).
+- **Remaining limitations:** None for CORS on loopback/same-host; custom non-loopback deployment origins should be configured via `CORS_ORIGIN`.
+- **Next task:** Start local Ollama (`qwen3.5:9b`), STT (`:8001`), and TTS (`:8002`) (or verify Groq LLM connectivity) and run `cd server && npm run test:live` to complete live-model verification.
+
 ### 2026-12-02 — Phase 7 Hardening, Export, Rate Limiting & Regression Tests
 
 - **Phase / task:** Phase 7 — Quality, security, deployment and product polish

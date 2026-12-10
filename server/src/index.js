@@ -20,22 +20,55 @@ import { projectReviewRouter, publicReviewRouter } from './routes/review.js';
 import ttsRouter from './routes/tts.js';
 import settingsRouter from './routes/settings.js';
 
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
+
+export function isCorsOriginAllowed(origin, req) {
+  if (!origin) return true;
+  if (config.corsOrigins.includes('*') || config.corsOrigins.includes(origin)) {
+    return true;
+  }
+
+  let parsed;
+  try {
+    parsed = new URL(origin);
+  } catch {
+    return false;
+  }
+
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return false;
+  }
+
+  // Allow same-host requests (e.g. direct requests to the backend's own host:port)
+  const reqHost = req?.headers?.host;
+  if (reqHost && parsed.host === reqHost) {
+    return true;
+  }
+
+  // When CORS_ORIGIN is not explicitly overridden, allow any loopback port/IP
+  // (covers Vite fallback ports like 5174, preview on 4173, IPv6 ::1, etc.)
+  if (!process.env.CORS_ORIGIN && LOOPBACK_HOSTS.has(parsed.hostname)) {
+    return true;
+  }
+
+  return false;
+}
+
 export function createApp() {
   const app = express();
 
   mkdirSync(config.uploadDir, { recursive: true });
   initDatabase();
 
-  app.use(cors({
-    origin(origin, callback) {
-      if (!origin || config.corsOrigins.includes(origin)) {
-        return callback(null, true);
-      }
-      const err = new Error('Origin not allowed by CORS');
-      err.status = 403;
-      err.code = 'CORS_FORBIDDEN';
-      return callback(err);
-    },
+  app.use(cors((req, callback) => {
+    const origin = req.headers.origin;
+    if (isCorsOriginAllowed(origin, req)) {
+      return callback(null, { origin: true });
+    }
+    const err = new Error('Origin not allowed by CORS');
+    err.status = 403;
+    err.code = 'CORS_FORBIDDEN';
+    return callback(err);
   }));
   app.use(express.json({ limit: '10mb' }));
 
