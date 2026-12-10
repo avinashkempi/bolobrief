@@ -2,9 +2,8 @@ import { Router } from 'express';
 import { randomUUID } from 'crypto';
 import { getDb } from '../db/schema.js';
 import { requireParam } from '../middleware/validate.js';
-import { buildComparisonPrompt } from '../prompts/comparison.js';
-import { ComparisonSchema } from '../schemas/aiSchemas.js';
-import { shouldUseDemoForLLM, callOllamaWithRetry, demo, simulateAiDelay } from '../services/ai-orchestrator.js';
+import { analyzeBrief } from '../services/workflows/client-brief.js';
+import { shouldUseDemoForLLM } from '../services/ai-orchestrator.js';
 
 const router = Router({ mergeParams: true });
 
@@ -56,30 +55,18 @@ router.post('/analyze', requireParam('projectId'), async (req, res, next) => {
 
     const scopeContent = JSON.parse(baselineScope.content);
     const useDemo = await shouldUseDemoForLLM();
-    let comparison;
-    let isDemo = useDemo;
-
-    if (useDemo) {
-      await simulateAiDelay(3000);
-      comparison = demo.getDemoComparison(requestText, scopeContent);
-    } else {
-      const prompt = buildComparisonPrompt(requestText, scopeContent);
-      const aiRes = await callOllamaWithRetry(prompt, { zodSchema: ComparisonSchema });
-      if (!aiRes.success || !aiRes.parsed) {
-        return res.status(502).json({
-          error: {
-            message: aiRes.error || 'LLM change analysis failed',
-            code: 'LLM_ERROR',
-          },
-        });
-      }
-      comparison = aiRes.parsed;
+    const isDemo = useDemo;
+    const aiRes = await analyzeBrief({ text: requestText, scope: scopeContent, useDemo, delay: 3000 });
+    if (!aiRes.success || !aiRes.parsed) {
+      return res.status(502).json({ error: { message: aiRes.error || 'LLM change analysis failed', code: 'LLM_ERROR' } });
     }
+    const comparison = aiRes.parsed;
 
     // Persist the change request immediately with exact baseline_scope_version_id
     const changeId = randomUUID();
     const analysisPayload = {
       classifications: comparison.classifications || [],
+      demo: isDemo || req.body.transcript_demo === true,
       overall_assessment: comparison.overall_assessment || '',
     };
     const changeDoc = comparison.change_request || {};
@@ -220,9 +207,9 @@ router.post('/:changeId/approve', requireParam('projectId', 'changeId'), (req, r
       db.prepare(`UPDATE scope_versions SET status = 'superseded' WHERE project_id = ? AND status = 'approved'`)
         .run(req.params.projectId);
       db.prepare(`
-        INSERT INTO scope_versions (id, project_id, version, content, status, parent_version_id, approved_by, change_request_id, critical_values_confirmed, approved_at)
-        VALUES (?, ?, ?, ?, 'approved', ?, ?, ?, 1, datetime('now'))
-      `).run(newScopeId, req.params.projectId, nextVersion, JSON.stringify(updatedScopeContent), currentApproved.id, approvedBy, cr.id);
+        INSERT INTO scope_versions (id, project_id, version, content, status, parent_version_id, approved_by, change_request_id, critical_values_confirmed, approved_at, demo)
+        VALUES (?, ?, ?, ?, 'approved', ?, ?, ?, 1, datetime('now'), ?)
+      `).run(newScopeId, req.params.projectId, nextVersion, JSON.stringify(updatedScopeContent), currentApproved.id, approvedBy, cr.id, Number(Boolean(currentApproved.demo || JSON.parse(cr.analysis).demo)));
 
       db.prepare(`UPDATE change_requests SET status = 'approved', change_document = ?, decided_at = datetime('now') WHERE id = ?`)
         .run(JSON.stringify(finalChangeDoc), cr.id);

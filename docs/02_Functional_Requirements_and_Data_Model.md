@@ -4,20 +4,18 @@ This document turns the roadmap into buildable behaviour and data structures. It
 
 ---
 
-## 1. Product boundary
+## 1. Current release requirements
 
-BoloBrief serves IT professionals across roles and working settings: employees in IT teams, independent professionals, consultants, contractors, freelancers and small IT agencies.
+- **Review a client brief.** Capture a corrected transcript or typed request, extract project requirements, and review missing deliverables, ownership and dependencies. Each open finding has a checklist item and a question; use verbatim evidence when available. Preserve project scope approval, history, and decisions against the latest approved baseline.
+- **Check a renovation quote.** Accept corrected bathroom site notes and optional pasted quote text. Check areas, measurements, removal, tile and installation materials, disposal, surface preparation, exclusions, labour and schedule. Cite the checklist item and relevant excerpts from both sources. Differences in wording are prompts for review.
+- **Confirm and draft.** A contractor enters agreed details and chooses to save them. Draft generation uses those answers and preserves unanswered items as open questions. Contractors can edit and save the draft independently. A draft carries no approval. Explicit confirmation is required for prices and commitments.
+- **Shared capture.** Support microphone input through the configured transcription provider plus direct text entry. Preserve source text where captured, allow correction, and label samples. Keep existing project IDs and saved reviews accessible.
 
-Primary jobs-to-be-done:
+The renovation API uses `workflow_reviews.id` as the record ID, scoped by `workflow_id`. Records store original and corrected notes where available, optional quote text, language, demo status, findings, confirmations, an editable draft and a revision. The project lifecycle continues to use its existing IDs and per-project records. See [architecture](ARCHITECTURE.md) for implemented endpoints and storage.
 
-1. Convert spoken project discussions into clear, structured requirements.
-2. Identify missing or ambiguous requirements before work starts.
-3. Establish an approved project scope baseline.
-4. Compare subsequent requests with the approved baseline.
-5. Prepare clear change requests and impact summaries.
-6. Investigate technical feasibility using project evidence (later phase).
+## Original client-project specification
 
-Do not build a generic task manager, invoicing suite, freelancer marketplace or full CRM in the initial release.
+The original project workflow requirements and proposed contracts follow for historical context. The current contract is documented in [architecture](ARCHITECTURE.md) and the source routes and schemas.
 
 ## 2. Functional modules
 
@@ -432,7 +430,7 @@ getCapabilities()
 
 Do not hard-code model names into UI components. Keep provider settings in backend configuration.
 
-Model choices should be validated on the actual Mac and current model versions. Qwen3.5 9B is the selected local reasoning model. Speech model choices such as SraVaani, Whisper.cpp, DhVaani or other Indic TTS models must be tested for Mac runtime compatibility, language quality, memory usage and current weight licences before integration. Do not assume an open weight automatically means unrestricted commercial redistribution.
+Hosted LLM model choices should be evaluated against current provider models, language quality, latency and cost. Speech model choices such as SraVaani, Whisper.cpp, DhVaani or other Indic TTS models are separate and must be tested for runtime compatibility, language quality and licensing before integration.
 
 ## 6. AI prompt contracts
 
@@ -483,7 +481,7 @@ Model choices should be validated on the actual Mac and current model versions. 
 12. New request conflicts with agreed constraint — classify CONFLICT.
 13. Ambiguous request — classify NEEDS_CLARIFICATION.
 14. Approved change — create new scope version without deleting the old one.
-15. Ollama offline — app remains usable in demo mode.
+15. Hosted LLM provider unavailable — app remains usable in demo mode.
 16. STT unavailable — text input fallback works.
 17. TTS unavailable — visible response still works.
 18. Audio permission denied — show instructions and fallback.

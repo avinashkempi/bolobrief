@@ -1,5 +1,5 @@
 /**
- * Opt-in live-model smoke test for Ollama (LLM), local STT (:8001), and local TTS (:8002).
+ * Opt-in smoke test for hosted Groq LLM and configured speech services.
  * Skips offline services cleanly without failing; fails only if a reachable service errors.
  */
 import * as llm from '../src/services/llm.js';
@@ -12,7 +12,7 @@ async function run() {
   console.log('=== BoloBrief Live-Model Smoke Check ===');
   let failures = 0;
 
-  // 1. LLM (Ollama / Groq)
+  // 1. Hosted LLM (Groq)
   const llmAvailable = await llm.isAvailable();
   const llmInfo = llm.getActiveProviderInfo();
   if (!llmAvailable) {

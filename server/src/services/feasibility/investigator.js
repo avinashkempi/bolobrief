@@ -1,7 +1,7 @@
 import { createRepoReader } from './repo-reader.js';
 import { analyzeManifests } from './manifest-analyzer.js';
 import { FeasibilityReportSchema } from '../../schemas/aiSchemas.js';
-import { shouldUseDemoForLLM, callOllamaWithRetry, simulateAiDelay } from '../ai-orchestrator.js';
+import { shouldUseDemoForLLM, callLLMWithRetry, simulateAiDelay } from '../ai-orchestrator.js';
 
 function extractKeywords(question) {
   const stop = new Set(['can', 'our', 'the', 'and', 'for', 'with', 'this', 'that', 'support', 'does', 'have', 'what', 'how']);
@@ -95,7 +95,7 @@ CRITICAL RULES:
     },
   ];
 
-  const aiRes = await callOllamaWithRetry(prompt, { zodSchema: FeasibilityReportSchema });
+  const aiRes = await callLLMWithRetry(prompt, { zodSchema: FeasibilityReportSchema });
   if (!aiRes.success || !aiRes.parsed) {
     throw new Error(aiRes.error || 'Feasibility LLM synthesis failed');
   }

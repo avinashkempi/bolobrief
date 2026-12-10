@@ -14,7 +14,7 @@ export function ChangeAnalysis({ change, approvedScope }) {
           <h3 className="font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-primary">
             Approved Baseline
           </h3>
-          <Badge color="emerald" dot>v{approvedScope?.version || 1} LOCKED</Badge>
+          <Badge color="emerald" dot>{approvedScope ? `v${approvedScope.version} AT REVIEW` : 'Snapshot unavailable'}</Badge>
         </div>
 
         <div className="space-y-4 text-sm">
@@ -55,7 +55,7 @@ export function ChangeAnalysis({ change, approvedScope }) {
           <h3 className="font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-primary">
             New Request Analysis
           </h3>
-          <Badge color="amber">SIDE-BY-SIDE</Badge>
+          {analysis?.demo && <Badge color="amber">Demo comparison</Badge>}
         </div>
 
         <div className="bg-canvas border border-subtle rounded-sm p-3.5 text-sm text-ink-primary">
@@ -82,6 +82,14 @@ export function ChangeAnalysis({ change, approvedScope }) {
                   REF: <span className="text-ink-primary">{item.original_scope_reference}</span>
                 </p>
               )}
+              {approvedScope?.content?.functional_requirements
+                ?.filter((requirement) => requirement.id && item.original_scope_reference?.includes(requirement.id))
+                .map((requirement) => (
+                  <blockquote key={requirement.id} className="border-l-2 border-strong pl-2 text-xs text-ink-muted">
+                    {requirement.description || requirement.title}
+                  </blockquote>
+                ))}
+              <p className="text-xs text-ink-primary"><strong>Confirm</strong> {item.confirm || `Check “${item.aspect}” with the client against the cited scope and agree what should be included.`}</p>
             </div>
           ))}
         </div>

@@ -1,7 +1,6 @@
-import { useState, useEffect } from 'react'
+import { useCallback, useState } from 'react'
 import { Send, FileText } from 'lucide-react'
-import { useAudioRecorder } from '../../hooks/useAudioRecorder.js'
-import { transcribeAudio } from '../../api/conversations.js'
+import { useVoiceIntake } from '../../hooks/useVoiceIntake.js'
 import { MicrophoneButton } from '../voice/MicrophoneButton.jsx'
 import { AudioPlayer } from '../voice/AudioPlayer.jsx'
 import { Button } from '../common/Button.jsx'
@@ -15,14 +14,23 @@ export function ConversationView({
   generatingScope = false,
 }) {
   const [inputText, setInputText] = useState('')
-  const [transcribing, setTranscribing] = useState(false)
+  const [source, setSource] = useState(null)
+  const acceptTranscript = useCallback((data) => {
+    setSource(data)
+    setInputText((previous) => previous ? `${previous} ${data.text}` : data.text)
+  }, [])
+  const voice = useVoiceIntake(language, 'clarification', acceptTranscript)
+  const transcribing = voice.processing
 
   const handleSendText = async (e) => {
     e?.preventDefault()
     if (!inputText.trim() || sending) return
     const text = inputText.trim()
-    setInputText('')
-    await onSendMessage(text)
+    const saved = await onSendMessage(text, source)
+    if (saved) {
+      setInputText('')
+      setSource(null)
+    }
   }
 
   return (
@@ -51,7 +59,7 @@ export function ConversationView({
       </div>
 
       <div className="divide-y divide-subtle max-h-[480px] overflow-y-auto">
-        {messages.map((msg, idx) => {
+        {messages.map((msg) => {
           const isUser = msg.role === 'user'
           return (
             <div
@@ -66,7 +74,7 @@ export function ConversationView({
                     isUser ? 'text-ink-muted' : 'text-accent-ink'
                   }`}
                 >
-                  [{String(idx + 1).padStart(2, '0')}] {isUser ? 'CLIENT BRIEF / REPLY' : 'BOLOBRIEF PARTNER'}
+                  {isUser ? 'Client brief / reply' : 'BoloBrief'}{Boolean(msg.demo) && ' · Demo'}
                 </span>
                 {!isUser && (
                   <AudioPlayer text={msg.content} language={msg.language || language} />
@@ -75,6 +83,12 @@ export function ConversationView({
               <p className="text-sm text-ink-primary leading-relaxed whitespace-pre-wrap max-w-[68ch]">
                 {msg.content}
               </p>
+              {msg.original_transcript && msg.original_transcript !== msg.content && (
+                <details className="text-xs text-ink-muted mt-2">
+                  <summary className="cursor-pointer">Original transcript</summary>
+                  <p className="whitespace-pre-wrap mt-1">{msg.original_transcript}</p>
+                </details>
+              )}
             </div>
           )
         })}
@@ -92,18 +106,21 @@ export function ConversationView({
       <form onSubmit={handleSendText} className="p-4 border-t border-subtle bg-surface/60">
         <div className="flex items-end gap-3">
           <div className="shrink-0">
-            <VoiceReplyButton
-              language={language}
-              onTranscript={(t) => setInputText((prev) => (prev ? `${prev} ${t}` : t))}
-              onProcessingChange={setTranscribing}
-              disabled={sending || transcribing}
+            <MicrophoneButton
+              size="md"
+              state={transcribing || sending ? 'processing' : voice.isRecording ? 'recording' : 'idle'}
+              duration={voice.duration}
+              onStart={voice.startRecording}
+              onStop={voice.stopRecording}
             />
           </div>
 
           <textarea
             rows={2}
             value={inputText}
-            onChange={(e) => setInputText(e.target.value)}
+            aria-label="Clarification reply"
+            disabled={sending || transcribing || voice.isRecording}
+            onChange={(e) => { setInputText(e.target.value); if (!e.target.value) setSource(null) }}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault()
@@ -114,44 +131,13 @@ export function ConversationView({
             className="flex-1 rounded-sm border border-subtle bg-elevated px-3 py-2 text-sm text-ink-primary placeholder:text-ink-muted focus:outline-none focus:border-accent resize-none transition-colors"
           />
 
-          <Button type="submit" disabled={!inputText.trim() || sending} aria-label="Send reply" className="h-10 px-3.5">
+          <Button type="submit" disabled={!inputText.trim() || sending || transcribing || voice.isRecording} aria-label="Send reply" className="h-10 px-3.5">
             <Send className="w-4 h-4" />
           </Button>
         </div>
+        {source?.demo && <p className="mt-2 text-xs text-[var(--status-warning)]">Demo transcript. Review before sending.</p>}
+        {voice.error && <p role="alert" className="mt-2 text-xs text-[var(--status-danger)]">{voice.error}</p>}
       </form>
-    </div>
-  )
-}
-
-function VoiceReplyButton({ language, onTranscript, onProcessingChange, disabled }) {
-  const { isRecording, startRecording, stopRecording, audioBlob, duration, error } = useAudioRecorder()
-  const [processing, setProcessing] = useState(false)
-  const [lastBlob, setLastBlob] = useState(null)
-
-  useEffect(() => {
-    if (!audioBlob || audioBlob === lastBlob || isRecording) return
-    let cancelled = false
-    setLastBlob(audioBlob)
-    setProcessing(true)
-    onProcessingChange?.(true)
-    transcribeAudio(audioBlob, language).then(({ data }) => {
-      if (cancelled) return
-      setProcessing(false)
-      onProcessingChange?.(false)
-      if (data?.text) onTranscript(data.text)
-    })
-    return () => { cancelled = true }
-  }, [audioBlob, lastBlob, isRecording, language, onTranscript, onProcessingChange])
-
-  return (
-    <div title={error || 'Speak your reply'}>
-      <MicrophoneButton
-        size="md"
-        state={processing ? 'processing' : isRecording ? 'recording' : 'idle'}
-        duration={duration}
-        onStart={disabled ? undefined : startRecording}
-        onStop={stopRecording}
-      />
     </div>
   )
 }

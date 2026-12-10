@@ -61,7 +61,7 @@ router.get('/:id', requireParam('id'), (req, res, next) => {
       SELECT m.* FROM messages m
       JOIN conversations c ON m.conversation_id = c.id
       WHERE c.project_id = ?
-      ORDER BY m.created_at ASC
+      ORDER BY m.created_at ASC, m.rowid ASC
     `).all(project.id);
 
     const requirements = db.prepare('SELECT * FROM requirements WHERE project_id = ? ORDER BY created_at ASC').all(project.id);
@@ -101,7 +101,7 @@ router.get('/:id/export', requireParam('id'), (req, res, next) => {
       SELECT m.* FROM messages m
       JOIN conversations c ON m.conversation_id = c.id
       WHERE c.project_id = ?
-      ORDER BY m.created_at ASC
+      ORDER BY m.created_at ASC, m.rowid ASC
     `).all(project.id);
     const requirements = db.prepare('SELECT * FROM requirements WHERE project_id = ? ORDER BY created_at ASC').all(project.id);
     const scope_versions = db.prepare('SELECT * FROM scope_versions WHERE project_id = ? ORDER BY version DESC').all(project.id)

@@ -9,8 +9,8 @@ import { z } from 'zod';
 const testDb = join(tmpdir(), `bolobrief-phase7-${Date.now()}.db`);
 process.env.DB_PATH = testDb;
 process.env.DEMO_MODE = 'auto';
-process.env.LLM_PROVIDER = 'local';
-process.env.OLLAMA_URL = 'http://127.0.0.1:59999';
+process.env.GROQ_API_KEY = 'test-key';
+process.env.GROQ_URL = 'http://127.0.0.1:59999';
 process.env.STT_URL = 'http://127.0.0.1:59998';
 process.env.TTS_URL = 'http://127.0.0.1:59997';
 process.env.RATE_LIMIT_MAX = '100';
@@ -118,7 +118,7 @@ describe('Phase 7 — Security, Rate Limiting, Export & AI Failure Handling', ()
 
   it('callLLMWithRetry retries malformed/schema-invalid output and recovers on valid JSON', async () => {
     let callCount = 0;
-    const mockOllama = http.createServer((req, res) => {
+    const mockGroq = http.createServer((req, res) => {
       let raw = '';
       req.on('data', (chunk) => { raw += chunk; });
       req.on('end', () => {
@@ -128,7 +128,7 @@ describe('Phase 7 — Security, Rate Limiting, Export & AI Failure Handling', ()
           ? '{ invalid json'
           : JSON.stringify({ title: 'Recovered', count: 3 });
         res.end(JSON.stringify({
-          model: config.ollama.model,
+          model: config.groq.model,
           created_at: new Date().toISOString(),
           message: { role: 'assistant', content },
           done: true,
@@ -136,12 +136,10 @@ describe('Phase 7 — Security, Rate Limiting, Export & AI Failure Handling', ()
       });
     });
 
-    await new Promise((resolve) => mockOllama.listen(0, '127.0.0.1', resolve));
-    const { port } = mockOllama.address();
-    const prevUrl = config.ollama.url;
-    const prevProvider = config.llm.provider;
-    config.ollama.url = `http://127.0.0.1:${port}`;
-    config.llm.provider = 'local';
+    await new Promise((resolve) => mockGroq.listen(0, '127.0.0.1', resolve));
+    const { port } = mockGroq.address();
+    const prevUrl = config.groq.url;
+    config.groq.url = `http://127.0.0.1:${port}`;
 
     try {
       const schema = z.object({ title: z.string(), count: z.number() });
@@ -153,21 +151,20 @@ describe('Phase 7 — Security, Rate Limiting, Export & AI Failure Handling', ()
       assert.deepEqual(result.parsed, { title: 'Recovered', count: 3 });
       assert.equal(callCount, 2);
     } finally {
-      config.ollama.url = prevUrl;
-      config.llm.provider = prevProvider;
-      await new Promise((resolve) => mockOllama.close(resolve));
+      config.groq.url = prevUrl;
+      await new Promise((resolve) => mockGroq.close(resolve));
     }
   });
 
   it('callLLMWithRetry fails cleanly when model returns empty content twice', async () => {
     let callCount = 0;
-    const mockOllama = http.createServer((req, res) => {
+    const mockGroq = http.createServer((req, res) => {
       req.on('data', () => {});
       req.on('end', () => {
         callCount += 1;
         res.setHeader('Content-Type', 'application/json');
         res.end(JSON.stringify({
-          model: config.ollama.model,
+          model: config.groq.model,
           created_at: new Date().toISOString(),
           message: { role: 'assistant', content: '' },
           done: true,
@@ -175,12 +172,10 @@ describe('Phase 7 — Security, Rate Limiting, Export & AI Failure Handling', ()
       });
     });
 
-    await new Promise((resolve) => mockOllama.listen(0, '127.0.0.1', resolve));
-    const { port } = mockOllama.address();
-    const prevUrl = config.ollama.url;
-    const prevProvider = config.llm.provider;
-    config.ollama.url = `http://127.0.0.1:${port}`;
-    config.llm.provider = 'local';
+    await new Promise((resolve) => mockGroq.listen(0, '127.0.0.1', resolve));
+    const { port } = mockGroq.address();
+    const prevUrl = config.groq.url;
+    config.groq.url = `http://127.0.0.1:${port}`;
 
     try {
       const result = await callLLMWithRetry([{ role: 'user', content: 'Return JSON' }]);
@@ -188,9 +183,8 @@ describe('Phase 7 — Security, Rate Limiting, Export & AI Failure Handling', ()
       assert.ok(result.error);
       assert.ok(callCount >= 1);
     } finally {
-      config.ollama.url = prevUrl;
-      config.llm.provider = prevProvider;
-      await new Promise((resolve) => mockOllama.close(resolve));
+      config.groq.url = prevUrl;
+      await new Promise((resolve) => mockGroq.close(resolve));
     }
   });
 

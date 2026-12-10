@@ -21,6 +21,31 @@ export function initDatabase() {
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
 
   db.exec(`
+    CREATE TABLE IF NOT EXISTS missing_reviews (
+      id TEXT PRIMARY KEY,
+      state TEXT NOT NULL,
+      revision INTEGER NOT NULL DEFAULT 1,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS missing_review_requests (
+      id TEXT PRIMARY KEY,
+      review_id TEXT NOT NULL REFERENCES missing_reviews(id) ON DELETE CASCADE,
+      fingerprint TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS workflow_reviews (
+      id TEXT PRIMARY KEY,
+      workflow_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      input TEXT NOT NULL,
+      findings TEXT NOT NULL,
+      answers TEXT NOT NULL DEFAULT '{}',
+      draft TEXT NOT NULL,
+      revision INTEGER NOT NULL DEFAULT 1,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
     CREATE TABLE IF NOT EXISTS projects (
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL,
@@ -135,6 +160,10 @@ export function initDatabase() {
 
   // Safe schema migrations for existing SQLite databases
   const migrations = [
+    'ALTER TABLE messages ADD COLUMN review_checks TEXT',
+    'ALTER TABLE messages ADD COLUMN demo INTEGER',
+    'ALTER TABLE messages ADD COLUMN original_transcript TEXT',
+    'ALTER TABLE scope_versions ADD COLUMN demo INTEGER',
     'ALTER TABLE user_preferences ADD COLUMN voice_reference_text TEXT',
     "ALTER TABLE requirements ADD COLUMN provenance TEXT DEFAULT 'inferred'",
     'ALTER TABLE requirements ADD COLUMN source_quote TEXT',

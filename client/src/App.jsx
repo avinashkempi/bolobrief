@@ -1,3 +1,4 @@
+import FindMissing from './pages/FindMissing.jsx'
 import { Routes, Route } from 'react-router-dom'
 import AppShell from './components/layout/AppShell.jsx'
 import Dashboard from './pages/Dashboard.jsx'
@@ -6,6 +7,7 @@ import ProjectView from './pages/ProjectView.jsx'
 import ScopeView from './pages/ScopeView.jsx'
 import ChangeRequest from './pages/ChangeRequest.jsx'
 import Settings from './pages/Settings.jsx'
+import { NewRenovationReview, RenovationReview } from './pages/RenovationReview.jsx'
 import ReviewPage from './pages/ReviewPage.jsx'
 
 export default function App() {
@@ -13,6 +15,10 @@ export default function App() {
     <AppShell>
       <Routes>
         <Route path="/" element={<Dashboard />} />
+        <Route path="/projects" element={<Dashboard projectsOnly />} />
+        <Route path="/workflows/renovation-quote/new" element={<NewRenovationReview />} />
+        <Route path="/workflows/renovation-quote/:id" element={<RenovationReview />} />
+        <Route path="/find-missing/:id?" element={<FindMissing />} />
         <Route path="/projects/new" element={<NewProject />} />
         <Route path="/projects/:id" element={<ProjectView />} />
         <Route path="/projects/:id/scope" element={<ScopeView />} />

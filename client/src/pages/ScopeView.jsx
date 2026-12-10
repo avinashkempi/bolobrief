@@ -129,6 +129,7 @@ export default function ScopeView() {
             <Badge color={isApproved ? 'emerald' : 'accent'} dot>
               v{scope.version} · {scope.status?.toUpperCase()}
             </Badge>
+            {Boolean(scope.demo) && <Badge color="amber">Demo content</Badge>}
           </div>
         </div>
 
@@ -184,6 +185,7 @@ export default function ScopeView() {
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
         {/* Main Printed Agreement Sheet */}
         <div className="lg:col-span-3 bg-elevated border border-subtle rounded-sm divide-y divide-subtle transition-colors duration-150">
+          {Boolean(scope.demo) && <p className="hidden print:block p-4 font-semibold">Demo content</p>}
           {/* 01 Overview */}
           <section className="p-6 space-y-3">
             <h2 className="font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-muted">

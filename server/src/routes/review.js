@@ -113,7 +113,7 @@ publicReviewRouter.get('/:token', requireParam('token'), (req, res, next) => {
     }
 
     const project = db.prepare('SELECT id, name, language, status FROM projects WHERE id = ?').get(link.project_id);
-    const scope = db.prepare('SELECT id, version, content, status, approved_at, created_at FROM scope_versions WHERE id = ?').get(link.scope_version_id);
+    const scope = db.prepare('SELECT id, version, content, status, approved_at, created_at, demo FROM scope_versions WHERE id = ?').get(link.scope_version_id);
     const responses = db.prepare('SELECT id, reviewer_name, decision, comment, created_at FROM review_responses WHERE review_link_id = ? ORDER BY created_at DESC').all(link.id);
 
     res.json({

@@ -12,6 +12,7 @@ import { Button } from '../components/common/Button.jsx'
 import { Card } from '../components/common/Card.jsx'
 import { LoadingSpinner } from '../components/common/LoadingSpinner.jsx'
 import { ConversationView } from '../components/conversation/ConversationView.jsx'
+import { ChangeAnalysis } from '../components/changes/ChangeAnalysis.jsx'
 import { ChangeRequestCard } from '../components/changes/ChangeRequestCard.jsx'
 
 export default function ProjectView() {
@@ -55,11 +56,14 @@ export default function ProjectView() {
     loadProject()
   }, [loadProject])
 
-  const handleSendMessage = async (text) => {
+  const handleSendMessage = async (text, source) => {
     setSendingMsg(true)
+    setError(null)
     const { error: err } = await sendMessage(id, {
       message: text,
-      language: data?.project?.language || 'en-IN',
+      language: source?.language || data?.project?.language || 'en-IN',
+      original_transcript: source?.text,
+      transcript_demo: Boolean(source?.demo),
     })
     setSendingMsg(false)
     if (err) {
@@ -67,6 +71,7 @@ export default function ProjectView() {
       return
     }
     await loadProject()
+    return true
   }
 
   const handleGenerateScope = async () => {
@@ -87,6 +92,10 @@ export default function ProjectView() {
 
   const { project, messages = [], requirements = [], scope_versions = [], change_requests = [] } = data || {}
   const latestScope = scope_versions[0]
+  const approvedScope = scope_versions.find((scope) => scope.status === 'approved')
+  const latestReview = messages.findLast((message) => message.role === 'assistant' && message.review_checks)
+  const findings = latestReview ? JSON.parse(latestReview.review_checks) : []
+  const hasDemoContent = messages.some((message) => message.demo)
   const reqIssues = detectRequirementIssues(requirements)
   const groupedReqs = groupRequirementsByCategory(requirements)
 
@@ -279,12 +288,13 @@ export default function ProjectView() {
     <div className="space-y-6 animate-fade-in">
       <div className="flex flex-wrap items-end justify-between gap-4 pb-5 border-b border-subtle">
         <div className="space-y-2">
-          <Link to="/" className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-wider text-ink-muted hover:text-ink-primary">
+          <Link to="/projects" className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-wider text-ink-muted hover:text-ink-primary">
             <ArrowLeft className="w-3.5 h-3.5" /> All Projects
           </Link>
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="font-editorial text-4xl text-ink-primary">{project?.name}</h1>
             <StatusBadge status={project?.status} />
+            {hasDemoContent && <Badge color="amber">Includes demo content</Badge>}
             <Badge color="slate">{project?.language}</Badge>
           </div>
         </div>
@@ -304,7 +314,7 @@ export default function ProjectView() {
               <FileText className="w-4 h-4" /> {generatingScope ? 'Generating...' : 'Generate Scope'}
             </Button>
           )}
-          {latestScope && (
+          {approvedScope && (
             <Link to={`/projects/${id}/changes/new`}>
               <Button variant="accent">
                 <Plus className="w-4 h-4" /> New Client Request
@@ -313,6 +323,8 @@ export default function ProjectView() {
           )}
         </div>
       </div>
+
+      {error && <p role="alert" className="text-sm text-[var(--status-danger)]">{error}</p>}
 
       {generatingScope && (
         <Card>
@@ -432,14 +444,31 @@ export default function ProjectView() {
       )}
 
       {activeTab === 'conversation' && (
-        <ConversationView
-          messages={messages}
-          language={project?.language}
-          onSendMessage={handleSendMessage}
-          onGenerateScope={handleGenerateScope}
-          sending={sendingMsg}
-          generatingScope={generatingScope}
-        />
+        <div className="space-y-5">
+          {findings.length > 0 && (
+            <section aria-labelledby="brief-findings" className="space-y-3">
+              <h2 id="brief-findings" className="font-editorial text-3xl">What to confirm</h2>
+              {latestReview.demo === 1 && <p className="text-sm text-[var(--status-warning)]">Demo findings from the sample project.</p>}
+              <ul className="border-y border-subtle divide-y divide-subtle">
+                {findings.map((finding, index) => (
+                  <li key={index} className="py-3 space-y-1">
+                    <p className="text-xs font-medium text-ink-muted">{finding.item}</p>
+                    {finding.source_quote && <blockquote className="border-l-2 border-strong pl-2 text-sm text-ink-muted">{finding.source_quote}</blockquote>}
+                    <p className="text-sm">{finding.question}</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          <ConversationView
+            messages={messages}
+            language={project?.language}
+            onSendMessage={handleSendMessage}
+            onGenerateScope={handleGenerateScope}
+            sending={sendingMsg}
+            generatingScope={generatingScope}
+          />
+        </div>
       )}
 
       {activeTab === 'scope' && (
@@ -484,7 +513,15 @@ export default function ProjectView() {
               No scope change requests logged yet.
             </Card>
           ) : (
-            change_requests.map((cr) => <ChangeRequestCard key={cr.id} change={cr} />)
+            change_requests.map((cr) => (
+              <div key={cr.id} className="space-y-3">
+                <ChangeRequestCard change={cr} />
+                <details>
+                  <summary className="cursor-pointer text-sm">View comparison and evidence</summary>
+                  <div className="mt-3"><ChangeAnalysis change={cr} approvedScope={scope_versions.find((scope) => scope.id === (cr.baseline_scope_version_id || cr.scope_version_id))} /></div>
+                </details>
+              </div>
+            ))
           )}
         </div>
       )}

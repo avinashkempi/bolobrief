@@ -6,12 +6,11 @@ import { unlinkSync } from 'fs';
 
 const testDb = join(tmpdir(), `bolobrief-phase3-${Date.now()}.db`);
 process.env.DB_PATH = testDb;
-// Simulate missing local services with DEMO_MODE=auto and independent providers
+// Simulate missing local services with DEMO_MODE=auto and independent speech provider
 process.env.DEMO_MODE = 'auto';
-process.env.LLM_PROVIDER = 'groq';
 process.env.GROQ_API_KEY = '';
 process.env.STT_PROVIDER = '';
-process.env.OLLAMA_URL = 'http://127.0.0.1:59999';
+process.env.GROQ_URL = 'http://127.0.0.1:59999';
 process.env.STT_URL = 'http://127.0.0.1:59998';
 process.env.TTS_URL = 'http://127.0.0.1:59997';
 
@@ -59,7 +58,7 @@ after(async () => {
 });
 
 describe('Phase 3 — Voice & Model Reliability', () => {
-  it('keeps STT_PROVIDER independent from LLM_PROVIDER', () => {
+  it('keeps STT_PROVIDER independent from the hosted LLM provider', () => {
     assert.equal(config.llm.provider, 'groq');
     assert.equal(config.stt.provider, 'local');
   });

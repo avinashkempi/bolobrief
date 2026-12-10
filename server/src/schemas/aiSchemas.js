@@ -2,6 +2,12 @@ import { z } from 'zod';
 
 export const ProvenanceEnum = z.enum(['confirmed', 'inferred', 'assumed', 'client-approved']);
 
+const BriefChecks = z.array(z.object({
+  item: z.enum(['deliverables', 'responsibilities', 'dependencies']),
+  question: z.string().min(1),
+  source_quote: z.string().optional(),
+})).default([]);
+
 export const ExtractionSchema = z.object({
   project_name: z.string().min(1),
   objectives: z.array(z.string()).default([]),
@@ -20,6 +26,7 @@ export const ExtractionSchema = z.object({
     technical: z.array(z.string()).default([]),
   }).default({ budget: 'Not specified', timeline: 'Not specified', technical: [] }),
   missing_info: z.array(z.string()).default([]),
+  review_checks: BriefChecks,
   follow_up_question: z.string().min(1),
 });
 
@@ -36,6 +43,7 @@ export const ClarificationSchema = z.object({
   ).default([]),
   topics_covered: z.array(z.string()).default([]),
   topics_remaining: z.array(z.string()).default([]),
+  review_checks: BriefChecks,
   ready_for_scope: z.boolean().default(false),
 });
 
@@ -85,6 +93,7 @@ export const ComparisonSchema = z.object({
       classification: z.enum(['already_included', 'outside_scope', 'modification', 'conflict', 'needs_clarification']),
       explanation: z.string().min(1),
       original_scope_reference: z.string().default(''),
+      confirm: z.string().optional(),
       impact: z.enum(['high', 'medium', 'low']).default('medium'),
     })
   ).default([]),

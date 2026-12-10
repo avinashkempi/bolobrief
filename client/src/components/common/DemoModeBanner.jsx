@@ -15,12 +15,12 @@ export function DemoModeBanner() {
     >
       <div className="flex items-center gap-2.5 min-w-0">
         <AlertTriangle className="w-3.5 h-3.5 text-[var(--status-warning)] shrink-0" />
-        <p className="text-ink-primary truncate sm:whitespace-normal">
-          <span className="font-mono text-[11px] uppercase tracking-widest text-[var(--status-warning)] font-semibold mr-2">
+        <p className="text-ink-primary">
+          <span className="font-mono text-[11px] uppercase tracking-widest text-[var(--status-warning)] font-semibold block sm:inline sm:mr-2">
             Demo Mode Active
           </span>
           <span className="text-ink-muted">
-            Sample deterministic outputs are being used because live AI services are offline or Demo Mode is enabled.
+            Client brief analysis uses sample results. Bathroom checklist reviews can use your own text.
           </span>
         </p>
       </div>

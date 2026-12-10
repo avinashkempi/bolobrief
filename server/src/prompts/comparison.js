@@ -27,6 +27,7 @@ RULES:
       "classification": "already_included | outside_scope | modification | conflict | needs_clarification",
       "explanation": "Clear explanation of why it falls into this category",
       "original_scope_reference": "e.g. FR-002 or Exclusions",
+      "confirm": "The specific point to confirm with the client before deciding",
       "impact": "high | medium | low"
     }
   ],

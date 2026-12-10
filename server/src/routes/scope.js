@@ -4,7 +4,7 @@ import { getDb } from '../db/schema.js';
 import { requireParam } from '../middleware/validate.js';
 import { buildScopePrompt } from '../prompts/scope.js';
 import { ScopeSchema } from '../schemas/aiSchemas.js';
-import { shouldUseDemoForLLM, callOllamaWithRetry, demo, simulateAiDelay } from '../services/ai-orchestrator.js';
+import { shouldUseDemoForLLM, callLLMWithRetry, demo, simulateAiDelay } from '../services/ai-orchestrator.js';
 
 const router = Router({ mergeParams: true });
 
@@ -78,7 +78,7 @@ async function generateScopeForProject(req, res, next) {
       scopeContent = demo.getDemoScope(requirements);
     } else {
       const prompt = buildScopePrompt(project, requirements, messages);
-      const aiRes = await callOllamaWithRetry(prompt, { zodSchema: ScopeSchema });
+      const aiRes = await callLLMWithRetry(prompt, { zodSchema: ScopeSchema });
       if (!aiRes.success || !aiRes.parsed) {
         return res.status(502).json({
           error: {
@@ -95,9 +95,9 @@ async function generateScopeForProject(req, res, next) {
     const id = randomUUID();
 
     db.prepare(`
-      INSERT INTO scope_versions (id, project_id, version, content, status, parent_version_id)
-      VALUES (?, ?, ?, ?, 'draft', ?)
-    `).run(id, project.id, nextVersion, JSON.stringify(scopeContent), latestExisting?.id || null);
+      INSERT INTO scope_versions (id, project_id, version, content, status, parent_version_id, demo)
+      VALUES (?, ?, ?, ?, 'draft', ?, ?)
+    `).run(id, project.id, nextVersion, JSON.stringify(scopeContent), latestExisting?.id || null, Number(isDemo || messages.some((m) => m.demo)));
 
     if (project.status === 'draft' || project.status === 'clarifying') {
       db.prepare('UPDATE projects SET status = ?, updated_at = datetime(\'now\') WHERE id = ?')

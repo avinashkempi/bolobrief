@@ -58,17 +58,24 @@ export function CommandPalette({ open, onClose }) {
   const baseActions = [
     {
       id: 'new-brief',
-      label: 'New Voice Brief',
+      label: 'Review a client brief',
       meta: 'RECORD / TRANSCRIBE',
       icon: AudioWaveform,
       to: '/projects/new',
     },
     {
+      id: 'renovation-quote',
+      label: 'Check a renovation quote',
+      meta: 'BATHROOM',
+      icon: ArrowRight,
+      to: '/workflows/renovation-quote/new',
+    },
+    {
       id: 'dashboard',
-      label: 'Project Ledger',
+      label: 'Client projects',
       meta: 'OVERVIEW',
       icon: LayoutGrid,
-      to: '/',
+      to: '/projects',
     },
     {
       id: 'settings',

@@ -224,3 +224,24 @@
     }
   }
 }
+@layer components {
+  .workspace-field {
+    width: 100%;
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+    border: 1px solid var(--border-strong);
+    border-radius: 2px;
+    padding: 0.65rem 0.8rem;
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+
+  .task-choice {
+    background: var(--bg-elevated);
+    transition: background-color 150ms var(--ease-tactile);
+  }
+
+  .task-choice:hover {
+    background: var(--bg-surface);
+  }
+}

@@ -2,9 +2,8 @@ import { useState, useEffect, useCallback } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Keyboard } from 'lucide-react'
 import { getProject } from '../api/projects.js'
-import { transcribeAudio } from '../api/conversations.js'
 import { analyzeChange, approveChange, rejectChange, deferChange } from '../api/changes.js'
-import { useAudioRecorder } from '../hooks/useAudioRecorder.js'
+import { useVoiceIntake } from '../hooks/useVoiceIntake.js'
 import { MicrophoneButton } from '../components/voice/MicrophoneButton.jsx'
 import { WaveformDisplay } from '../components/voice/WaveformDisplay.jsx'
 import { TranscriptEditor } from '../components/voice/TranscriptEditor.jsx'
@@ -22,23 +21,19 @@ export default function ChangeRequest() {
   const [step, setStep] = useState('record') // 'record' | 'review' | 'result'
   const [requestText, setRequestText] = useState('')
   const [isDemo, setIsDemo] = useState(false)
-  const [processingAudio, setProcessingAudio] = useState(false)
   const [analyzing, setAnalyzing] = useState(false)
   const [actionLoading, setActionLoading] = useState(false)
   const [changeResult, setChangeResult] = useState(null)
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(true)
 
-  const {
-    isRecording,
-    startRecording,
-    stopRecording,
-    resetRecording,
-    audioBlob,
-    duration,
-    audioLevel,
-    error: micError,
-  } = useAudioRecorder()
+  const onTranscript = useCallback((data) => {
+    setRequestText(data.text)
+    setIsDemo(Boolean(data.demo))
+    setStep('review')
+  }, [])
+  const { isRecording, startRecording, stopRecording, resetRecording, duration, audioLevel, processing: processingAudio, error: micError } =
+    useVoiceIntake(project?.language || 'en-IN', 'change_request', onTranscript)
 
   const load = useCallback(async () => {
     const { data, error: err } = await getProject(id)
@@ -56,38 +51,13 @@ export default function ChangeRequest() {
     load()
   }, [load])
 
-  useEffect(() => {
-    if (!audioBlob || isRecording) return
-    let cancelled = false
-
-    const run = async () => {
-      setProcessingAudio(true)
-      setError(null)
-      const { data, error: err } = await transcribeAudio(audioBlob, project?.language || 'en-IN', 'change_request')
-      if (cancelled) return
-      setProcessingAudio(false)
-      if (err) {
-        setError(typeof err === 'string' ? err : err.message || 'Transcription failed')
-        setStep('review')
-        return
-      }
-      if (data?.text) {
-        setRequestText(data.text)
-        setIsDemo(Boolean(data.demo))
-      }
-      setStep('review')
-    }
-
-    run()
-    return () => { cancelled = true }
-  }, [audioBlob, isRecording, project?.language])
-
   const handleAnalyze = async () => {
     if (!requestText.trim()) return
     setAnalyzing(true)
     setError(null)
     const { data, error: err } = await analyzeChange(id, {
       description: requestText.trim(),
+      transcript_demo: isDemo,
       language: project?.language || 'en-IN',
     })
     setAnalyzing(false)
@@ -186,12 +156,14 @@ export default function ChangeRequest() {
         <>
           <TranscriptEditor
             value={requestText}
-            onChange={setRequestText}
+            onChange={(value) => { setRequestText(value); if (!value) setIsDemo(false) }}
             language={project?.language}
             isDemo={isDemo}
             onConfirm={handleAnalyze}
             onReRecord={() => {
               resetRecording()
+              setRequestText('')
+              setIsDemo(false)
               setStep('record')
             }}
             confirmLabel="Compare Against Approved Scope"

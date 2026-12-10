@@ -82,9 +82,10 @@ export default function ReviewPage() {
             Scope v{scope?.version} ({scope?.status?.toUpperCase()}) · Expires {new Date(expiresAt).toLocaleString()}
           </p>
         </div>
-        <Badge color="emerald" dot>
-          <Lock className="w-3 h-3" /> Read-Only Snapshot
-        </Badge>
+        <div className="flex flex-wrap gap-2">
+          {Boolean(scope?.demo) && <Badge color="amber">Demo content</Badge>}
+          <Badge color="emerald" dot><Lock className="w-3 h-3" /> Read-Only Snapshot</Badge>
+        </div>
       </div>
 
       <Card className="space-y-4">

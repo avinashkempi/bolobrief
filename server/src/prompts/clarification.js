@@ -37,7 +37,7 @@ RULES:
 3. If the user's latest message adds new features or constraints, extract them into "new_requirements".
 4. Preserve technical words (API, React, UPI, GST, authentication, database, etc.).
 5. Indicate whether enough information has been gathered to generate a solid scope ("ready_for_scope": true/false).
-6. Respond with valid JSON ONLY:
+6. Check for missing deliverables and acceptance criteria, unclear ownership and approvals, and unresolved dependencies or client inputs. Keep only unresolved issues in review_checks. Respond with valid JSON ONLY:
 {
   "question": "Your single follow-up question in ${langLabel} (or a brief summary confirmation if ready_for_scope is true)",
   "new_requirements": [
@@ -45,6 +45,7 @@ RULES:
   ],
   "topics_covered": ["topic1", "topic2"],
   "topics_remaining": ["topic3"],
+  "review_checks": [{ "item": "deliverables | responsibilities | dependencies", "question": "Specific unresolved question", "source_quote": "Exact user excerpt when applicable, otherwise empty" }],
   "ready_for_scope": false
 }`,
     },

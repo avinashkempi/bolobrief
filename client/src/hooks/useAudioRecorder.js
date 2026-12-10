@@ -122,13 +122,13 @@ export function useAudioRecorder() {
     setIsRecording(false)
   }
 
-  const resetRecording = () => {
+  const resetRecording = useCallback(() => {
     if (audioUrl) URL.revokeObjectURL(audioUrl)
     setAudioBlob(null)
     setAudioUrl(null)
     setDuration(0)
     setError(null)
-  }
+  }, [audioUrl])
 
   return {
     isRecording,

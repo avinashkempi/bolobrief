@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom'
-import { LayoutGrid, AudioWaveform, SlidersHorizontal, Menu, X, Command } from 'lucide-react'
+import { LayoutGrid, FolderOpen, SlidersHorizontal, Menu, X, Command } from 'lucide-react'
 import { useState } from 'react'
 import { useApp } from '../../contexts/AppContext.jsx'
 import { ThemeToggle } from '../common/ThemeToggle.jsx'
@@ -10,18 +10,18 @@ export function Sidebar({ onOpenCommand }) {
   const [mobileOpen, setMobileOpen] = useState(false)
 
   const navItems = [
-    { to: '/', label: 'Projects', code: '01', icon: LayoutGrid },
-    { to: '/projects/new', label: 'New Voice Brief', code: '02', icon: AudioWaveform },
-    { to: '/settings', label: 'Settings', code: '03', icon: SlidersHorizontal },
+    { to: '/', label: 'Tasks', icon: LayoutGrid },
+    { to: '/projects', label: 'Projects', icon: FolderOpen },
+    { to: '/settings', label: 'Settings', icon: SlidersHorizontal },
   ]
 
   const isActive = (path) => {
-    if (path === '/') return location.pathname === '/'
-    return location.pathname.startsWith(path)
+    if (path === '/') return location.pathname === '/' || location.pathname.startsWith('/workflows/') || location.pathname === '/projects/new'
+    return location.pathname.startsWith(path) && location.pathname !== '/projects/new'
   }
 
   const telemetry = [
-    { label: 'LLM ENGINE', ok: serviceStatus.ollama, mode: serviceDetails?.llm?.mode },
+    { label: 'LLM ENGINE', ok: serviceStatus.llm, mode: serviceDetails?.llm?.mode },
     { label: 'SPEECH STT', ok: serviceStatus.stt, mode: serviceDetails?.stt?.mode },
     { label: 'VOICE TTS', ok: serviceStatus.tts, mode: serviceDetails?.tts?.mode },
   ]
@@ -35,9 +35,6 @@ export function Sidebar({ onOpenCommand }) {
             <span className="inline-block w-2.5 h-2.5 bg-ink-primary rounded-xs" />
             <span className="font-editorial text-2xl text-ink-primary leading-none">BoloBrief</span>
           </div>
-          <p className="font-mono text-[10px] uppercase tracking-widest text-ink-muted mt-1.5">
-            Voice Scope Ledger
-          </p>
         </Link>
         <button
           type="button"
@@ -82,6 +79,7 @@ export function Sidebar({ onOpenCommand }) {
               key={item.to}
               to={item.to}
               onClick={() => setMobileOpen(false)}
+              aria-current={active ? 'page' : undefined}
               className={`group relative flex items-center justify-between px-3 py-2.5 rounded-sm text-sm transition-colors duration-150 border ${
                 active
                   ? 'bg-elevated text-ink-primary font-semibold border-subtle'
@@ -95,7 +93,6 @@ export function Sidebar({ onOpenCommand }) {
                 <Icon className={`w-4 h-4 ${active ? 'text-ink-primary' : 'text-ink-muted group-hover:text-ink-primary'}`} />
                 <span>{item.label}</span>
               </span>
-              <span className="font-mono text-[10px] text-ink-muted">{item.code}</span>
             </Link>
           )
         })}
@@ -123,7 +120,7 @@ export function Sidebar({ onOpenCommand }) {
                 t.mode === 'external' ? 'CLOUD'
                   : t.mode === 'local' ? 'LOCAL'
                     : t.mode === 'browser-fallback' ? 'BROWSER'
-                      : t.ok ? 'ONLINE' : 'DEMO'
+                      : t.mode === 'demo' ? 'DEMO' : t.ok ? 'ONLINE' : 'OFFLINE'
               return (
                 <div key={t.label} className="py-1.5 flex items-center justify-between font-mono text-[11px]">
                   <span className="text-ink-muted">{t.label}</span>

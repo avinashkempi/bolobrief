@@ -20,9 +20,9 @@ export default function AppShell({ children }) {
   return (
     <div className="min-h-screen flex bg-canvas text-ink-primary transition-colors duration-150">
       <Sidebar onOpenCommand={() => setCommandOpen(true)} />
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 pt-16 lg:pt-0">
         <DemoModeBanner />
-        <main className="flex-1 max-w-6xl w-full mx-auto px-5 sm:px-10 py-8 pt-16 lg:pt-10">
+        <main className="flex-1 max-w-6xl w-full mx-auto px-5 sm:px-10 py-8 lg:pt-10">
           {children}
         </main>
       </div>

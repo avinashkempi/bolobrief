@@ -4,8 +4,8 @@ export function getChanges(projectId) {
   return get(`/projects/${projectId}/changes`)
 }
 
-export function analyzeChange(projectId, { description, language }) {
-  return post(`/projects/${projectId}/changes/analyze`, { description, language })
+export function analyzeChange(projectId, { description, language, transcript_demo }) {
+  return post(`/projects/${projectId}/changes/analyze`, { description, language, transcript_demo })
 }
 
 export function approveChange(projectId, changeId) {

@@ -1,3 +1,5 @@
+import { bathroomSample } from './workflows/bathroom.js';
+
 /**
  * Demo / fallback service — returns realistic pre-built responses
  * for Indian freelancer scenarios when AI models are unavailable.
@@ -40,6 +42,9 @@ const DEMO_CHANGE_TRANSCRIPTS = {
 };
 
 export function getDemoTranscription(language = 'en-IN', context = 'initial') {
+  if (context === 'renovation-quote') {
+    return { text: bathroomSample, language: 'en-IN', notice: 'Demo sample. Replace it with your own site notes or explore the checklist.' };
+  }
   const source = context === 'change_request' ? DEMO_CHANGE_TRANSCRIPTS : DEMO_TRANSCRIPTS;
   const key = Object.keys(source).find((k) => language.startsWith(k.split('-')[0])) || 'en-IN';
   return {

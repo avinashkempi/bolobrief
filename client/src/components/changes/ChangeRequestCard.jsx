@@ -24,7 +24,10 @@ export function ChangeRequestCard({ change, onApprove, onReject, onDefer, loadin
             Review proposed timeline and budget impact before amending your project baseline.
           </p>
         </div>
-        <Badge color={statusColor} dot>{(change.status || 'pending').toUpperCase()}</Badge>
+        <div className="flex gap-2">
+          {change.analysis?.demo && <Badge color="amber">Demo change</Badge>}
+          <Badge color={statusColor} dot>{(change.status || 'pending').toUpperCase()}</Badge>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 border border-subtle rounded-sm divide-y md:divide-y-0 md:divide-x divide-subtle text-sm">

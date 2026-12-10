@@ -1,43 +1,29 @@
-import fetch from 'node-fetch';
 import { ChatGroq } from '@langchain/groq';
-import { ChatOllama } from '@langchain/ollama';
 import { AIMessage, HumanMessage, SystemMessage } from '@langchain/core/messages';
 import config from '../utils/config.js';
 
 /**
  * Return metadata about the currently configured LLM provider.
- * @returns {{ provider: 'groq' | 'local', model: string }}
+ * @returns {{ provider: 'groq', model: string }}
  */
 export function getActiveProviderInfo() {
-  const provider = config.llm.provider === 'groq' ? 'groq' : 'local';
-  const model = provider === 'groq' ? config.groq.model : config.ollama.model;
-  return { provider, model };
+  return { provider: 'groq', model: config.groq.model };
 }
 
 /**
- * Create a LangChain BaseChatModel for the configured provider ('groq' or 'local').
+ * Create the hosted Groq chat model.
  * @param {object} [options]
  * @param {boolean} [options.jsonMode]
  * @param {string} [options.model]
  * @param {number} [options.temperature]
  */
 export function getChatModel({ jsonMode = false, model, temperature = 0.2 } = {}) {
-  const { provider } = getActiveProviderInfo();
-
-  if (provider === 'groq') {
-    return new ChatGroq({
-      apiKey: config.groq.apiKey,
-      model: model || config.groq.model,
-      temperature,
-      ...(jsonMode ? { modelKwargs: { response_format: { type: 'json_object' } } } : {}),
-    });
-  }
-
-  return new ChatOllama({
-    baseUrl: config.ollama.url,
-    model: model || config.ollama.model,
+  return new ChatGroq({
+    apiKey: config.groq.apiKey,
+    configuration: { baseURL: config.groq.url },
+    model: model || config.groq.model,
     temperature,
-    ...(jsonMode ? { format: 'json' } : {}),
+    ...(jsonMode ? { modelKwargs: { response_format: { type: 'json_object' } } } : {}),
   });
 }
 
@@ -74,14 +60,13 @@ function parseJsonWithFallback(text) {
 }
 
 /**
- * Send a chat completion request via LangChain (Groq or local Ollama).
+ * Send a chat completion request to the hosted Groq provider.
  * @param {Array<{role:string,content:string}>} messages
  * @param {object} [options]
  * @returns {Promise<{success:boolean, content?:string, error?:string}>}
  */
 export async function chat(messages, options = {}) {
-  const { provider } = getActiveProviderInfo();
-  const timeoutMs = provider === 'groq' ? config.groq.timeoutMs : config.ollama.timeoutMs;
+  const timeoutMs = config.groq.timeoutMs;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -102,7 +87,7 @@ export async function chat(messages, options = {}) {
     return { success: true, content };
   } catch (err) {
     if (err.name === 'AbortError') {
-      return { success: false, error: `${provider === 'groq' ? 'Groq' : 'Ollama'} request timed out` };
+      return { success: false, error: 'Groq request timed out' };
     }
     return { success: false, error: err.message };
   } finally {
@@ -130,8 +115,7 @@ export async function chatJSON(messages, options = {}) {
 
   // Optional Zod structured output path
   if (options.schema) {
-    const { provider } = getActiveProviderInfo();
-    const timeoutMs = provider === 'groq' ? config.groq.timeoutMs : config.ollama.timeoutMs;
+    const timeoutMs = config.groq.timeoutMs;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -165,26 +149,8 @@ export async function chatJSON(messages, options = {}) {
 }
 
 /**
- * Check whether the configured LLM provider (Groq or local Ollama) is available.
+ * Check whether hosted Groq access is configured.
  */
 export async function isAvailable() {
-  const { provider, model } = getActiveProviderInfo();
-
-  if (provider === 'groq') {
-    return Boolean(config.groq.apiKey && config.groq.apiKey.trim());
-  }
-
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5000);
-    const res = await fetch(`${config.ollama.url}/api/tags`, { signal: controller.signal });
-    clearTimeout(timer);
-    if (!res.ok) return false;
-    const data = await res.json();
-    const models = (data.models || []).map((m) => m.name);
-    const base = model.split(':')[0];
-    return models.some((m) => m === model || m.startsWith(base));
-  } catch {
-    return false;
-  }
+  return Boolean(config.groq.apiKey && config.groq.apiKey.trim());
 }

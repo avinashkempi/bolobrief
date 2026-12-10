@@ -10,6 +10,8 @@ import { getActiveSttInfo } from './services/stt-client.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { createRateLimiter } from './middleware/rateLimit.js';
 
+import findMissingRouter from './routes/find-missing.js';
+import workflowsRouter from './routes/workflows.js';
 import projectsRouter from './routes/projects.js';
 import transcriptionRouter from './routes/transcription.js';
 import conversationsRouter from './routes/conversations.js';
@@ -84,12 +86,12 @@ export function createApp() {
     res.json({
       status: 'ok',
       services: {
-        ollama: services.ollama,
+        llm: services.llm,
         stt: services.stt,
         tts: services.tts,
       },
       details: services.details,
-      demo_mode: isDemoModeForced() || !services.ollama,
+      demo_mode: isDemoModeForced() || !services.llm,
     });
   });
 
@@ -119,7 +121,13 @@ export function createApp() {
         SET voice_reference_path = NULL, voice_reference_text = NULL, voice_consent = 0, updated_at = datetime('now')
         WHERE id = 'default'
       `).run();
-      db.prepare('DELETE FROM projects').run();
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        db.exec('DELETE FROM projects; DELETE FROM workflow_reviews; DELETE FROM missing_reviews; COMMIT;');
+      } catch (err) {
+        db.exec('ROLLBACK');
+        throw err;
+      }
       res.json({ cleared: true });
     } catch (err) {
       next(err);
@@ -127,6 +135,8 @@ export function createApp() {
   });
 
   // Mount routes
+  app.use('/api/find-missing', findMissingRouter);
+  app.use('/api/workflows', workflowsRouter);
   app.use('/api/projects', projectsRouter);
   app.use('/api/projects/:projectId/conversations', conversationsRouter);
   app.use('/api/projects/:projectId/scope', scopeRouter);
@@ -155,13 +165,13 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 
   const server = app.listen(config.port, async () => {
     const status = await refreshServiceStatus(true);
-    const demoActive = isDemoModeForced() || !status.ollama;
+    const demoActive = isDemoModeForced() || !status.llm;
     const { provider, model } = getActiveProviderInfo();
-    const providerLabel = provider === 'groq' ? 'Groq' : 'Ollama';
+    const providerLabel = 'Groq';
     const sttInfo = getActiveSttInfo();
     const sttLabel = sttInfo.provider === 'groq' ? `Groq STT (${sttInfo.model})` : 'SraVaani STT';
     console.log(`\n🚀 BoloBrief API running on http://localhost:${config.port}`);
-    console.log(`   ${providerLabel} (${model}): ${status.ollama ? '✓ connected' : '✗ offline (demo fallback)'}`);
+    console.log(`   ${providerLabel} (${model}): ${status.llm ? '✓ configured' : '✗ API key missing (demo fallback)'}`);
     console.log(`   ${sttLabel}: ${status.stt ? '✓ connected' : '✗ offline (demo/text fallback)'}`);
     console.log(`   DhVaani TTS:          ${status.tts ? '✓ connected' : '✗ offline (browser fallback)'}`);
     console.log(`   Demo Mode:            ${demoActive ? 'ACTIVE' : 'OFF (Live AI)'}\n`);

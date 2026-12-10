@@ -6,7 +6,7 @@ import * as ttsClient from './tts-client.js';
 import * as demo from './demo.js';
 
 let cachedStatus = {
-  ollama: false,
+  llm: false,
   stt: false,
   tts: false,
   details: null,
@@ -29,7 +29,7 @@ export async function refreshServiceStatus(force = false) {
   const demoForced = isDemoModeForced();
 
   cachedStatus = {
-    ollama: llmOk,
+    llm: llmOk,
     stt: sttStatus.available,
     tts: ttsStatus.available,
     details: {
@@ -37,7 +37,7 @@ export async function refreshServiceStatus(force = false) {
         available: llmOk,
         provider: llmInfo.provider,
         model: llmInfo.model,
-        mode: demoForced || !llmOk ? 'demo' : (llmInfo.provider === 'groq' ? 'external' : 'local'),
+        mode: demoForced || !llmOk ? 'demo' : 'external',
       },
       stt: {
         available: sttStatus.available,
@@ -72,7 +72,7 @@ export function isDemoModeForced() {
 export async function shouldUseDemoForLLM() {
   if (isDemoModeForced()) return true;
   const status = await refreshServiceStatus();
-  return !status.ollama;
+  return !status.llm;
 }
 
 export async function shouldUseDemoForSTT() {
@@ -120,8 +120,6 @@ export async function callLLMWithRetry(messages, options = {}) {
 
   return first;
 }
-
-export { callLLMWithRetry as callOllamaWithRetry };
 
 /**
  * Pause briefly when serving deterministic responses so loading states feel natural.

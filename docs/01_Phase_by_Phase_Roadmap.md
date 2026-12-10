@@ -1,11 +1,19 @@
-# BoloBrief — Phase-by-Phase Product & Engineering Roadmap
+# BoloBrief phased implementation plan
 
-**Product:** BoloBrief — Voice-First Project Requirements, Scope & Change Ledger  
-**Positioning:** A voice-first AI project partner for IT professionals across roles and working settings.  
-**Primary users:** Software engineers, QA engineers, DevOps and cloud engineers, data engineers, architects, tech leads, product/project managers, business analysts, IT consultants, independent developers, freelancers and small IT teams.  
-**Core promise:** Turn informal project conversations into clear requirements, an approved scope baseline and evidence-backed change decisions.
+The app helps users verify what they heard, compare it with the relevant reference, and decide what to confirm. This release exposes **Review a client brief** and **Check a renovation quote**, starting with bathrooms.
 
----
+| Phase | Work | Exit check |
+|---|---|---|
+| 1. Audit and handoff | Read the Markdown guidance and inspect React routes, Express APIs, SQLite migrations, AI provider adapters, speech workers and existing tests. Make the Antigravity entry point refer to the shared guide. | Identify reusable code and record what depends on live services or demo data. |
+| 2. Workflow foundation | Use a task registry and explicit routing. Reuse project requirements, scope approval and change analysis for client briefs. Add a bathroom checklist, exact source excerpts, optional quote comparison, confirmation and version-guarded draft saves. | API tests preserve historical IDs, cite actual text, leave unanswered items open, reject stale edits and verify prior baselines. |
+| 3. App redesign | Add task selection, a shared record-and-correct experience, a project library and saved renovation reviews. Put evidence and a question beside each finding, then let contractors confirm details and edit the draft. | Complete both workflows from the task chooser, revisit saved work and see sample outputs labelled. |
+| 4. Release verification | Run backend and frontend suites, production build and a local browser smoke test. Record provider coverage, limitations and run instructions. | Confirm source handling, draft persistence and the immutable approved scope history. |
+
+To add a workflow, define its input, reference, checks and output. Register the task and implement its handler or reuse existing domain routes. Use the existing voice intake and API error handling. Add acceptance cases for the new workflow’s evidence and decisions. Supplier deliveries against invoices, reteaching decisions, and authorised case timeline reviews are examples for future releases.
+
+## Original project roadmap
+
+The sections below record the original client-project roadmap and initial milestones. See the release plan above for current priorities and [implementation status](IMPLEMENTATION_STATUS.md) for execution evidence.
 
 ## 0. Product direction and priorities
 
@@ -23,7 +31,7 @@ A second, differentiating workflow is **technical feasibility investigation**: t
 4. **Never invent commitments.** Budget, deadline, scope, estimates and feasibility claims must be confirmed or clearly labelled as estimates/unknowns.
 5. **Approval creates the baseline.** Do not compare future requests against an unapproved draft.
 6. **Explain every change.** Show the new request, the relevant original scope item and why the system classified it as a change.
-7. **Local-first, graceful fallback.** Prefer local models where practical, but the app must still start and demonstrate its core flow without model weights, API keys or cloud services.
+7. **Hosted AI with graceful demo fallback.** Use hosted language models, while the app can still demonstrate its core flow without API keys or cloud services.
 
 ### Current prototype — known baseline
 
@@ -38,7 +46,7 @@ Based on the live interface reviewed and the implementation details supplied by 
 - Navigation for Projects / Project Ledger and Voice & Engine Settings.
 - The inspected interface displayed LLM Engine ONLINE, Speech STT ONLINE and Voice TTS DEMO at the time of review.
 
-**Important:** This is a functional baseline, not a claim that every local model integration has been independently verified. Begin with a repository and environment audit. Do not rewrite working features without evidence that they need replacement.
+**Important:** This is a functional baseline, not a claim that every hosted provider integration has been independently verified. Begin with a repository and environment audit. Do not rewrite working features without evidence that they need replacement.
 
 ---
 
@@ -344,10 +352,10 @@ A user can generate a link, open it in a private/incognito browser and review th
 ### Deployment
 
 - Keep a demo mode that runs without model files or secrets.
-- Clearly label Demo / Local Model / Cloud Provider states.
+- Clearly label Demo / Hosted Provider states.
 - Do not claim local inference when a remote service is used.
 - Document native Mac setup separately from Docker setup.
-- Ensure Docker can start the web application without requiring Apple MPS or local model weights.
+- Ensure Docker can start the web application without requiring local model weights.
 - Provide `.env.example`, `.gitignore`, `docker-compose.yml` and a tested README.
 
 ### Exit criteria

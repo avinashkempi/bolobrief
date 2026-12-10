@@ -18,9 +18,9 @@ if (existsSync(serverEnvPath)) {
 const config = {
   port: parseInt(process.env.PORT, 10) || 3001,
 
-  // LLM Provider ('local' | 'groq')
+  // Hosted LLM provider
   llm: {
-    provider: (process.env.LLM_PROVIDER || 'local').toLowerCase(),
+    provider: 'groq',
   },
 
   // Groq LLM & STT
@@ -32,14 +32,7 @@ const config = {
     timeoutMs: parseInt(process.env.GROQ_TIMEOUT_MS, 10) || 60_000,
   },
 
-  // Ollama LLM
-  ollama: {
-    url: process.env.OLLAMA_URL || 'http://localhost:11434',
-    model: process.env.OLLAMA_MODEL || 'qwen3.5:9b',
-    timeoutMs: parseInt(process.env.OLLAMA_TIMEOUT_MS, 10) || 120_000,
-  },
-
-  // Speech-to-Text ('local' SraVaani/faster-whisper | 'groq' Whisper) — independent of LLM_PROVIDER
+  // Speech-to-Text ('local' SraVaani/faster-whisper | 'groq' Whisper) — independent of LLM provider
   stt: {
     provider: (process.env.STT_PROVIDER || 'local').toLowerCase(),
     url: process.env.STT_URL || 'http://localhost:8001',

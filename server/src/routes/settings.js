@@ -29,7 +29,7 @@ router.get('/', async (_req, res, next) => {
     const db = getDb();
     const prefs = db.prepare('SELECT * FROM user_preferences WHERE id = ?').get('default');
     const services = await refreshServiceStatus(true);
-    const demoActive = isDemoModeForced() || !services.ollama;
+    const demoActive = isDemoModeForced() || !services.llm;
 
     res.json({
       preferences: {
@@ -39,7 +39,7 @@ router.get('/', async (_req, res, next) => {
         has_voice_reference: Boolean(prefs?.voice_reference_path),
       },
       services: {
-        ollama: services.ollama,
+        llm: services.llm,
         stt: services.stt,
         tts: services.tts,
       },

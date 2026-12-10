@@ -9,7 +9,7 @@ export function AppProvider({ children }) {
   const [demoMode, setDemoMode] = useState(false)
   const [demoBannerDismissed, setDemoBannerDismissed] = useState(false)
   const [serviceStatus, setServiceStatus] = useState({
-    ollama: false,
+    llm: false,
     stt: false,
     tts: false,
   })
@@ -21,7 +21,7 @@ export function AppProvider({ children }) {
     if (data) {
       setLanguageState(data.preferences?.language || 'en-IN')
       setTtsProviderState(data.preferences?.tts_provider || 'auto')
-      setServiceStatus(data.services || { ollama: false, stt: false, tts: false })
+      setServiceStatus(data.services || { llm: false, stt: false, tts: false })
       setServiceDetails(data.details || null)
       setDemoMode(Boolean(data.demo_active))
     }

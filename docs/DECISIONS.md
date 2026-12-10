@@ -16,6 +16,18 @@ Record durable decisions here so the agent does not repeatedly revisit settled c
 
 ## Architecture & Security Decisions
 
+### DEC-011 — Shared review orchestration and saved routing
+
+- **Decision** Keep specialist modules behind one Find the Missing service. Honour explicit task selection first, use Auto for an unspecified task, and store the resolved workflow and evidence in a separate review snapshot.
+- **Consequences** A shared review can use existing brief and bathroom analysis without changing project history. Supplier reconciliation uses confirmed integer inputs. Exact excerpt and registry validation protect model boundaries. Saved review IDs, revisions and request keys support continuation and retries.
+
+### DEC-010 — Explicit task selection and workflow-specific handlers
+
+- **Date** 2026-12-10
+- **Status** ACCEPTED
+- **Decision** Serve task metadata from an ID-keyed registry. Route the client brief to the existing Project APIs and scope lifecycle. Route bathroom quote reviews to a deterministic checklist and draft builder with SQLite revision checks.
+- **Consequences** Both workflows reuse the voice and provider adapters. Future tasks can add a reference and review handler while existing project and review IDs keep their current routes. Bathroom results on typed notes work offline. Provider-based client sample results carry a demo label.
+
 ### DEC-009 — Zero-dependency in-memory rate limiting & JSON project data export
 - **Date:** 2026-12-02
 - **Status:** ACCEPTED
@@ -33,7 +45,7 @@ Record durable decisions here so the agent does not repeatedly revisit settled c
 ### DEC-007 — Independent AI provider defaults & explicit mode telemetry
 - **Date:** 2026-12-01
 - **Status:** ACCEPTED
-- **Context:** `STT_PROVIDER` previously inherited `LLM_PROVIDER`, and `/api/health` / `/api/settings` returned only boolean flags without active model names or execution modes (`local` vs `external` vs `demo`).
+- **Context:** Speech provider selection was coupled to LLM configuration, and `/api/health` / `/api/settings` returned only boolean flags without active model names or execution modes.
 - **Decision:** Default `STT_PROVIDER` independently to `'local'`, expose `details.{llm,stt,tts}` (`available`, `provider`, `model`, `mode`) on `/api/health` and `/api/settings`, and require explicit user confirmation of detected critical values in the transcript review UI.
 - **Consequences:** Operators and users can immediately distinguish local inference, external cloud APIs, browser fallbacks, and demo mode.
 
@@ -71,7 +83,7 @@ Record durable decisions here so the agent does not repeatedly revisit settled c
 - **Date:** 2026-12-01
 - **Status:** ACCEPTED
 - **Context:** Local development uses an Apple Silicon MacBook Air M5 with 16 GB unified memory; portable demo must not need API keys or model weights.
-- **Decision:** Keep local model providers behind adapters, use lazy/sequential loading, and ensure the application launches in clearly labelled demo mode without model services.
+- **Decision:** Keep optional speech model providers behind adapters and ensure the application launches in clearly labelled demo mode without AI services.
 - **Consequences:** Docker startup must not attempt to download or load large AI weights. Demo outputs must be clearly distinguished from real inference.
 
 ### DEC-004 — Human approval for commitments and external actions
@@ -80,3 +92,11 @@ Record durable decisions here so the agent does not repeatedly revisit settled c
 - **Context:** AI may mishear or infer critical commercial and technical details.
 - **Decision:** Require user review/approval before locking scope, accepting changes or sending/creating client-facing or external actions.
 - **Consequences:** Preserve transcript evidence, show assumptions and confirm critical values.
+
+### DEC-012 — Hosted LLM providers only
+
+- **Date** 2026-12-10
+- **Status** ACCEPTED
+- **Context** BoloBrief should run language models hosted by web services, with Groq as its current provider.
+- **Decision** Use Groq as the sole LLM adapter and require `GROQ_API_KEY` for live inference. Missing credentials or explicit demo mode use the labelled deterministic demo path. Local STT/TTS remain separate speech-service options.
+- **Consequences** Remove local LLM dependencies, configuration, status flags, startup checks, and setup guidance. Adding another hosted provider requires a remote provider adapter and explicit configuration.

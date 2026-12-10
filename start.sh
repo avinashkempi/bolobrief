@@ -1,7 +1,7 @@
 #!/bin/bash
 # BoloBrief — Local Development Startup Script (macOS)
-# Starts backend and frontend by default (cloud/API-key mode).
-# Pass --local to also initialize local Ollama / SraVaani STT / DhVaani TTS services.
+# Starts the backend and frontend. Hosted LLM inference uses the configured Groq API key.
+# Pass --local to optionally initialize local STT/TTS services.
 
 set -e
 
@@ -40,29 +40,7 @@ fi
 echo -e "${GREEN}✓ Node.js $(node --version)${NC}"
 
 if [ "$USE_LOCAL" = true ]; then
-    # Check Ollama
-    if command -v ollama &> /dev/null; then
-        echo -e "${GREEN}✓ Ollama installed${NC}"
-        if curl -s http://localhost:11434/api/tags &>/dev/null; then
-            echo -e "${GREEN}✓ Ollama API accessible${NC}"
-            if ollama list 2>/dev/null | grep -q "qwen3.5:9b"; then
-                echo -e "${GREEN}✓ qwen3.5:9b model available${NC}"
-            else
-                echo -e "${YELLOW}⚠ qwen3.5:9b not found — AI features will use demo mode${NC}"
-            fi
-        else
-            echo -e "${YELLOW}⚠ Ollama not running — starting...${NC}"
-            ollama serve &>/dev/null &
-            sleep 3
-            if curl -s http://localhost:11434/api/tags &>/dev/null; then
-                echo -e "${GREEN}✓ Ollama started${NC}"
-            else
-                echo -e "${YELLOW}⚠ Could not start Ollama — AI features will use demo mode${NC}"
-            fi
-        fi
-    else
-        echo -e "${YELLOW}⚠ Ollama not installed — AI features will use demo mode${NC}"
-    fi
+    echo -e "${BLUE}Hosted LLM inference is provided through Groq.${NC}"
 fi
 
 # Install backend dependencies

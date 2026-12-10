@@ -6,15 +6,15 @@
 
 ## 1. System Overview & Architecture Diagram
 
-BoloBrief is a voice-first project requirements, scope baseline, and change-detection application built as a multi-service local-first web stack with optional cloud fallbacks (Groq) and a deterministic demo mode.
+BoloBrief is a local-first voice and text review workspace. It compares client requests with approved project scope and checks bathroom renovation notes against a checklist and optional quote. Optional Groq adapters and demo speech and client analysis reuse the existing provider boundary.
 
 ### High-Level Components
 
 - **Frontend (`client/`):** React 19 + Vite 6 + Tailwind CSS v4 single-page application (SPA) running on port `5173`, proxying `/api` requests to the backend.
-- **Backend (`server/`):** Node.js (`>=20`, `node:sqlite` built-in) + Express 4 REST API running on port `3001`. Orchestrates SQLite persistence, audio upload handling, LLM prompting (via LangChain), STT/TTS proxying, and demo mode fallbacks.
+- **Backend (`server/`):** Node.js (`>=22.13.0`, `node:sqlite` built-in) + Express 4 REST API running on port `3001`. Orchestrates SQLite persistence, audio upload handling, LLM prompting (via LangChain), STT/TTS proxying, and demo mode fallbacks.
 - **STT Microservice (`services/stt/`):** Python 3.12 + FastAPI + Uvicorn service on port `8001` wrapping `faster-whisper` (default) and `ARTPARK-IISc/SraVaani-1.0`.
 - **TTS Microservice (`services/tts/`):** Python 3.12 + FastAPI + Uvicorn service on port `8002` wrapping Microsoft `edge-tts` (default) and `ARTPARK-IISc/DhVaani-0.5` (with optional voice cloning).
-- **LLM Runtime:** Local Ollama (`http://localhost:11434`, default model `qwen3.5:9b`) or Groq Cloud API (`https://api.groq.com/openai/v1`, default model `llama-3.3-70b-versatile`).
+- **LLM Runtime:** Groq hosted API (`https://api.groq.com/openai/v1`, default model `llama-3.3-70b-versatile`).
 
 ### Architecture Diagram
 
@@ -29,7 +29,7 @@ flowchart TB
     subgraph Backend["Express Backend (Node.js :3001)"]
         API["Express Routers\n(/api/projects, /api/transcribe,\n/api/tts, /api/settings, /api/health)"]
         Orch["ai-orchestrator.js\n(Demo mode & health cache)"]
-        LLM["llm.js (LangChain)\nChatOllama / ChatGroq"]
+        LLM["llm.js (LangChain)\nChatGroq"]
         STTCli["stt-client.js"]
         TTSCli["tts-client.js"]
         Demo["demo.js\n(Deterministic responses)"]
@@ -38,8 +38,7 @@ flowchart TB
     end
 
     subgraph AI["AI Runtimes & Services"]
-        Ollama["Ollama (:11434)\nqwen3.5:9b"]
-        Groq["Groq Cloud API\nllama-3.3-70b-versatile\nwhisper-large-v3-turbo"]
+            Groq["Groq Cloud API\nllama-3.3-70b-versatile\nwhisper-large-v3-turbo"]
         STT["STT FastAPI (:8001)\nfaster-whisper (small, int8)\n/ ARTPARK-IISc/SraVaani-1.0"]
         TTS["TTS FastAPI (:8002)\nedge-tts (default)\n/ ARTPARK-IISc/DhVaani-0.5"]
     end
@@ -56,14 +55,26 @@ flowchart TB
     Orch --> TTSCli
     Orch --> Demo
 
-    LLM -->|"LLM_PROVIDER=local"| Ollama
-    LLM -->|"LLM_PROVIDER=groq"| Groq
+    LLM -->|"Groq hosted API"| Groq
     STTCli -->|"STT_PROVIDER=local"| STT
     STTCli -->|"STT_PROVIDER=groq"| Groq
     TTSCli -->|"POST /synthesize"| TTS
 ```
 
 ---
+
+## Workflow selection and handlers
+
+`GET /api/workflows` lists the two task IDs and their frontend entry routes from `server/src/services/workflows/registry.js`. The chosen task determines the route. The provider orchestrator continues to handle model availability, retries and demo fallback.
+
+| Task ID | Handler and reference | Stored output |
+|---|---|---|
+| `client-brief` | Existing project, conversations, scope and change routes. Intake and clarification ask about deliverables, responsibilities and dependencies. Changes use the latest approved project scope and cite the applicable scope references. | Existing project records and immutable scope snapshots. New assistant messages store `review_checks` and `demo`; user messages can store the original transcript and demo flag. |
+| `renovation-quote` | `services/workflows/bathroom.js` checks the notes and optional quote against the bathroom checklist and returns short excerpts with source labels and questions. | `workflow_reviews` stores immutable input snapshots and findings, the latest confirmations and editable draft, and a revision. |
+
+The generic review API uses `/api/workflows/:workflowId/reviews` for list and create, `/reviews/:id` for read and patch within that workflow, and `/api/workflows/:workflowId/sample` for demo notes. A patch carries the revision and either confirmed answers or draft text. A stale revision returns `409 REVISION_CONFLICT`. Confirming answers rebuilds the draft with the stored checklist and unanswered questions. Direct draft edits save as user-authored text. Project exports remain scoped to the selected project and the confirmed local data wipe clears both record types.
+
+`client/src/hooks/useVoiceIntake.js` shares recording, transcription, error handling and the original transcript callback across new briefs, clarification, change requests and site notes. Users can correct the transcription or enter text directly. The bathroom rules match English phrases and compare excerpts conservatively. Users review differences in wording and confirm the actual agreement.
 
 ## 2. Frontend Structure, Components, Routing & State Management
 
@@ -76,7 +87,10 @@ All routes are wrapped in `AppShell` (`client/src/components/layout/AppShell.jsx
 
 | Path | Page Component | Purpose |
 |---|---|---|
-| `/` | `client/src/pages/Dashboard.jsx` | Project ledger listing, status overview, quick navigation |
+| `/` | `client/src/pages/Dashboard.jsx` | Task selection, saved renovation reviews and recent client projects |
+| `/projects` | `client/src/pages/Dashboard.jsx` | Client project library |
+| `/workflows/renovation-quote/new` | `client/src/pages/RenovationReview.jsx` | Capture, verify and check bathroom site notes |
+| `/workflows/renovation-quote/:id` | `client/src/pages/RenovationReview.jsx` | Review evidence, save confirmations and edit the draft |
 | `/projects/new` | `client/src/pages/NewProject.jsx` | Voice recording / text intake, STT transcription, transcript review, project creation |
 | `/projects/:id` | `client/src/pages/ProjectView.jsx` | Multi-turn clarification conversation, extracted requirements list, scope generation trigger |
 | `/projects/:id/scope` | `client/src/pages/ScopeView.jsx` | View/edit draft scope, approve immutable baseline, view version history |
@@ -89,7 +103,7 @@ All routes are wrapped in `AppShell` (`client/src/components/layout/AppShell.jsx
   - `client.js`: Fetch wrapper rooted at `/api` (handles JSON, `FormData`, and `audio/*` Blob responses).
   - `projects.js`, `conversations.js`, `scope.js`, `changes.js`, `settings.js`: Domain-specific API functions.
 - **State Management (`client/src/contexts/` & `client/src/hooks/`):**
-  - `AppContext.jsx`: Global React Context storing `language` (default `'en-IN'`), `ttsProvider` (`'auto'`), `demoMode`, `demoBannerDismissed`, `serviceStatus` (`{ ollama, stt, tts }`), and `loadingSettings`. Syncs with `GET /api/settings` and `PUT /api/settings`.
+  - `AppContext.jsx`: Global React Context storing `language` (default `'en-IN'`), `ttsProvider` (`'auto'`), `demoMode`, `demoBannerDismissed`, `serviceStatus` (`{ llm, stt, tts }`), and `loadingSettings`. Syncs with `GET /api/settings` and `PUT /api/settings`.
   - `useProjects.js`: Local hook managing project list fetch, creation, and deletion.
   - `useAudioRecorder.js`: Manages `MediaRecorder` (`audio/webm;codecs=opus` fallback to `audio/webm`), `AudioContext` `AnalyserNode` for live `audioLevel`, recording timer, and `Blob` URL lifecycle.
   - `useTheme.js`: Persists light/dark mode in `localStorage` (`bolobrief_theme`) and toggles `.dark` on `document.documentElement`.
@@ -124,7 +138,7 @@ All routes are wrapped in `AppShell` (`client/src/components/layout/AppShell.jsx
 ### API Endpoints
 
 #### System & Privacy (`server/src/index.js`)
-- `GET /api/health` — Forces service health refresh (`refreshServiceStatus(true)`) and returns `{ status: "ok", services: { ollama, stt, tts }, details: { llm, stt, tts }, demo_mode }`, where each `details` entry includes `{ available, provider, model, mode }` (`mode`: `'local' | 'external' | 'demo' | 'browser-fallback'`).
+- `GET /api/health` — Forces service health refresh (`refreshServiceStatus(true)`) and returns `{ status: "ok", services: { llm, stt, tts }, details: { llm, stt, tts }, demo_mode }`, where each `details` entry includes `{ available, provider, model, mode }` (`mode`: `'local' | 'external' | 'demo' | 'browser-fallback'`).
 - `DELETE /api/data` — Requires explicit confirmation (`X-Confirm-Delete: DELETE_ALL_DATA` header or `{ confirm: "DELETE_ALL_DATA" }` body; returns `400 CONFIRMATION_REQUIRED` otherwise). Deletes all `projects` (cascading), removes any saved `voice_reference_path` file on disk, and resets `user_preferences` voice-cloning fields.
 
 #### Projects (`server/src/routes/projects.js`)
@@ -202,7 +216,7 @@ All routes are wrapped in `AppShell` (`client/src/components/layout/AppShell.jsx
 
 ## 4. Speech-to-Text (STT) Integration & Runtime
 
-STT is routed by `server/src/services/stt-client.js` based on `STT_PROVIDER` (falling back to `LLM_PROVIDER`, default `'local'`):
+STT is routed by `server/src/services/stt-client.js` based on `STT_PROVIDER` (default `'local'`):
 
 1. **Local FastAPI Service (`services/stt/app.py`, port `8001`):**
    - **Default Backend (`STT_BACKEND=faster-whisper`):** Uses `faster-whisper` (`WhisperModel`) with `WHISPER_MODEL=small`, `WHISPER_COMPUTE_TYPE=int8` on `DEVICE=cpu`, `beam_size=1`, and Silero VAD (`vad_filter=True`, `min_silence_duration_ms=400`).
@@ -237,15 +251,11 @@ TTS operates across two layers:
 
 ---
 
-## 6. Ollama / Qwen & LLM Integration
+## 6. Hosted LLM Integration
 
-LLM orchestration is handled by `server/src/services/ai-orchestrator.js` and `server/src/services/llm.js` using LangChain (`@langchain/core`, `@langchain/ollama`, `@langchain/groq`):
+LLM orchestration is handled by `server/src/services/ai-orchestrator.js` and `server/src/services/llm.js` using LangChain (`@langchain/core`, `@langchain/groq`):
 
-- **Local Ollama (`LLM_PROVIDER=local`, default):**
-  - Uses `ChatOllama` pointed at `OLLAMA_URL` (`http://localhost:11434`), default model `qwen3.5:9b` (`OLLAMA_MODEL`), temperature `0.2`, timeout `120000` ms (`OLLAMA_TIMEOUT_MS`), and `format: 'json'` when `jsonMode` is true.
-  - Health check (`llm.isAvailable()`) queries `GET ${OLLAMA_URL}/api/tags` (5s timeout) and checks if any installed model matches `OLLAMA_MODEL` or its base name (`qwen3.5`).
-  - *Note:* `server/src/services/ollama.js` contains an older direct-`fetch` Ollama client (`POST /api/chat`) that is currently unused by the orchestrator.
-- **Groq Cloud (`LLM_PROVIDER=groq`):**
+- **Groq Cloud:**
   - Uses `ChatGroq` with `GROQ_API_KEY`, default model `llama-3.3-70b-versatile` (`GROQ_MODEL`), timeout `60000` ms (`GROQ_TIMEOUT_MS`), and `response_format: { type: 'json_object' }`.
 - **Prompt Templates (`server/src/prompts/`):**
   - `extraction.js` (`buildExtractionPrompt`): Extracts `project_name`, `objectives`, `features`, `constraints`, `missing_info`, and one `follow_up_question` in the target language.
@@ -372,8 +382,8 @@ Defined in `docker-compose.yml`, `client/Dockerfile`, `server/Dockerfile`, `serv
 | `stt` | `python:3.12-slim` | `8001:8001` | `with-models` | Installs `libsndfile1`, `ffmpeg`, `requirements.txt`; 8 GB memory limit; `MODEL_PATH=ARTPARK-IISc/SraVaani-1.0` |
 | `tts` | `python:3.12-slim` | `8002:8002` | `with-models` | Installs `libsndfile1`, `ffmpeg`, `requirements.txt`; 8 GB memory limit; `MODEL_PATH=ARTPARK-IISc/DhVaani-0.5` |
 
-- **Default Startup (`docker compose up`):** Starts only `client` and `backend`. `backend` sets `OLLAMA_URL=http://host.docker.internal:11434`, `STT_URL=${STT_URL:-http://stt:8001}`, and `TTS_URL=${TTS_URL:-http://tts:8002}`. Because `stt` and `tts` are under `profiles: ["with-models"]`, default `docker compose up` leaves `stt` and `tts` DNS names unresolvable unless `--profile with-models` is enabled or `STT_URL`/`TTS_URL` are overridden; when unreachable under `DEMO_MODE=auto`, `backend` automatically enters demo mode.
-- **Native macOS Startup (`start.sh`):** Checks Node.js and Ollama (`qwen3.5:9b`), seeds SQLite if missing, starts Express (`:3001`) and Vite (`:5173`), and optionally prompts to start `services/stt` and `services/tts` using local Python virtualenvs (`$HOME/Projects/indic-speech/sravaani/.venv` and `dhvaani/.venv`).
+- **Default startup (`docker compose up`)** starts `client` and `backend`. The backend uses Groq for LLM inference and STT/TTS at `host.docker.internal`. Optional STT and TTS containers run under the `with-models` profile. Set `STT_URL=http://stt:8001` and `TTS_URL=http://tts:8002` to use those containers directly.
+- **Native macOS Startup (`start.sh`):** Checks Node.js, seeds SQLite if missing, starts Express (`:3001`) and Vite (`:5173`), and optionally prompts to start `services/stt` and `services/tts` using local Python virtualenvs (`$HOME/Projects/indic-speech/sravaani/.venv` and `dhvaani/.venv`).
 
 ---
 
@@ -387,17 +397,13 @@ Loaded by `server/src/utils/config.js` (checking `server/.env`, then root `.env`
 | `NODE_ENV` | `development` | Backend | Controls 500 error detail exposure |
 | `DB_PATH` | `./data/bolobrief.db` | Backend | SQLite database file path |
 | `UPLOAD_DIR` | `./uploads` | Backend | Directory for temp STT & voice-reference uploads |
-| `MAX_UPLOAD_SIZE` | `26214400` | `config.js`, `transcription.js` | Max STT audio upload size in bytes (`settings.js` still hardcodes `10 MB` for voice-ref; `services/stt/app.py` hardcodes `25 MB`) |
-| `LLM_PROVIDER` | `local` | Backend | `'local'` (Ollama) or `'groq'` |
-| `OLLAMA_URL` | `http://localhost:11434` | Backend | Ollama server URL |
-| `OLLAMA_MODEL` | `qwen3.5:9b` | Backend | Ollama model name |
-| `OLLAMA_TIMEOUT_MS` | `120000` | Backend | LLM request timeout |
-| `GROQ_API_KEY` | `""` | Backend | Groq API key (when `LLM_PROVIDER=groq` or `STT_PROVIDER=groq`) |
+| `MAX_UPLOAD_SIZE` | `26214400` | `config.js`, `transcription.js` | Backend STT audio upload limit in bytes. Voice references use `MAX_VOICE_REF_SIZE` or the smaller of the upload limit and 10 MiB. |
+| `GROQ_API_KEY` | `""` | Backend | Groq API key (LLM and optionally STT) |
 | `GROQ_URL` | `https://api.groq.com/openai/v1` | Backend | Groq OpenAI-compatible base URL |
 | `GROQ_MODEL` | `llama-3.3-70b-versatile` | Backend | Groq LLM model |
 | `GROQ_STT_MODEL` | `whisper-large-v3-turbo` | Backend | Groq Whisper model |
 | `GROQ_TIMEOUT_MS` | `60000` | Backend | Groq request timeout |
-| `STT_PROVIDER` | `local` | Backend | `'local'` or `'groq'` (independent of `LLM_PROVIDER`) |
+| `STT_PROVIDER` | `local` | Backend | `'local'` or `'groq'` (independent of hosted LLM configuration) |
 | `STT_URL` | `http://localhost:8001` | Backend | Local STT FastAPI URL |
 | `STT_TIMEOUT_MS` | `60000` | Backend | STT request timeout |
 | `TTS_URL` | `http://localhost:8002` | Backend | Local TTS FastAPI URL |
@@ -418,7 +424,7 @@ Loaded by `server/src/utils/config.js` (checking `server/.env`, then root `.env`
 
 - **Three-State Demo Mode (`DEMO_MODE=auto | on | off` + DB `user_preferences.demo_mode`):**
   - When `DEMO_MODE=on` or `user_preferences.demo_mode=1`, `isDemoModeForced()` returns `true` and all STT and LLM endpoints return deterministic responses from `server/src/services/demo.js` (with simulated 2.2s–3.5s delays).
-  - When `DEMO_MODE=auto` (default), `ai-orchestrator.js` caches service health for 15 seconds (`refreshServiceStatus`). If Ollama/Groq is unreachable (`!status.ollama`), LLM routes automatically fall back to `demo.js`; if STT is unreachable (`!status.stt`), transcription routes fall back to `demo.js`.
+  - When `DEMO_MODE=auto` (default), `ai-orchestrator.js` caches service health for 15 seconds (`refreshServiceStatus`). If Groq is unavailable (`!status.llm`), LLM routes automatically fall back to `demo.js`; if STT is unreachable (`!status.stt`), transcription routes fall back to `demo.js`.
 - **TTS Fallback Chain:** Browser `window.speechSynthesis` (exact Indian locale match in `'auto'` mode) -> `POST /api/tts/synthesize` (`edge-tts` -> `DhVaani-0.5`) -> generic browser `speechSynthesis` fallback -> inline `'TTS offline'` UI state.
 - **LLM Error Handling:** `callLLMWithRetry` retries once on malformed JSON or empty responses. If still failing, routes return `502 LLM_ERROR`.
 - **Global Express Error Handler:** Returns structured `{ error: { message, code } }`, hiding internal stack/details when `NODE_ENV !== 'development'`.
@@ -427,52 +433,35 @@ Loaded by `server/src/utils/config.js` (checking `server/.env`, then root `.env`
 
 ## 12. Security, Privacy & Known Limitations
 
-### Implemented Privacy Controls
-- **Ephemeral STT Audio:** Uploaded recordings in `POST /api/transcribe` are deleted immediately after transcription (`unlinkSync(filePath)` in `finally`).
+### Implemented privacy controls
+
+- **Ephemeral STT audio:** Uploaded recordings in `POST /api/transcribe` are deleted immediately after transcription (`unlinkSync(filePath)` in `finally`).
 - **Voice Cloning Consent:** `POST /api/settings/voice-reference` rejects uploads without explicit `consent === true` (`400 CONSENT_REQUIRED`).
-- **Full Local Data Wipe:** `DELETE /api/data` clears all projects and cascaded records from SQLite.
+- **Full Local Data Wipe:** `DELETE /api/data` clears projects, their cascaded records, and renovation reviews after explicit confirmation.
 
-### Known Gaps, Mismatches & Limitations
-1. **No Authentication / Multi-Tenancy:** All API endpoints and `user_preferences` (`id = 'default'`) are single-tenant without authentication.
-2. **Docker Compose `STT_URL` / `TTS_URL` Profile Mismatch:** `docker-compose.yml` defaults `STT_URL` to `http://stt:8001` and `TTS_URL` to `http://tts:8002`, even though `stt` and `tts` are in the `with-models` profile and do not start during default `docker compose up`.
-3. **Superseded Scope Mutability:** `PUT /api/projects/:projectId/scope/:versionId` in `server/src/routes/scope.js` only blocks `status === 'approved'`, not `status === 'superseded'`.
-4. **Hardcoded Upload Limits in Voice-Ref & Python STT:** `server/src/routes/settings.js` hardcodes `10 * 1024 * 1024` for voice-reference uploads and `services/stt/app.py` hardcodes `MAX_FILE_SIZE = 25 * 1024 * 1024` rather than reading `MAX_UPLOAD_SIZE`.
-5. **Silent Demo Fallback in `DEMO_MODE=auto`:** When `DEMO_MODE=auto` and Ollama or STT goes offline, `ai-orchestrator.js` falls back to `demo.js` (`200 OK` with `demo: true`) rather than failing unless `DEMO_MODE=off` is set.
-6. **Legacy Unused `ollama.js`:** `server/src/services/ollama.js` is superseded by `server/src/services/llm.js` but remains in the repository.
-7. **Automated Test Coverage:** `server/tests/api.test.js`, `server/tests/phase2.test.js`, `server/tests/phase3.test.js`, and `server/tests/stt-client.test.js` (15 tests total) cover demo-mode workflows, Zod schemas, baseline conflict guards, security guards, and STT helpers, but there are no automated frontend tests or live-model integration tests.
+### Known limitations
 
----
+- This is a single-tenant application without user accounts. The configured cloud providers receive inputs when selected.
+- The bathroom checklist uses English pattern matching and accepts optional quote text pasted by the user. It flags candidates for review without pricing the work automatically. The original text remains available when rules miss a phrasing.
+- Project demo extraction and comparison use sample data. Provider-backed, user-specific analysis requires a configured LLM. Older records lack demo metadata when the original API did not store it.
+- Live STT, LLM and TTS coverage for the current release is tracked in [implementation status](IMPLEMENTATION_STATUS.md).
 
-## Implemented vs. Planned Functionality
+## Existing project tools
 
-| Area | Implemented (Verified in Code) | Planned (Roadmap / Not Yet Implemented) |
-|---|---|---|
-| **Voice Intake & STT** | `MediaRecorder` capture, `/api/stt/transcribe`, `faster-whisper` / `SraVaani-1.0` / Groq Whisper, editable transcript, critical field (amount/date/quantity) confirmation in `NewProject.jsx` | Confidence/no-speech UI recovery, audio metadata/correction history |
-| **Requirements & Clarification** | First-turn extraction (`features`, `constraints`), multi-turn clarification, SQLite `requirements` table, `provenance` (`confirmed`, `inferred`, `assumed`, `client-approved`) + `source_quote` + `PATCH /requirements/:reqId` | Duplicate/conflict detection, inline requirement editing/grouping/merge UI |
-| **Scope Baseline** | Draft scope generation, draft editing, explicit approval, immutable `approved` versions, version history, printable PDF (`window.print()`) | Side-by-side version diff/comparison UI |
-| **Change Detection** | Baseline vs. new request analysis (`400 NO_APPROVED_BASELINE` guard), 4-category classification, approve/reject workflow, transactional `409 BASELINE_CONFLICT` guard, `v(n+1)` scope creation | `CONFLICT` classification, `defer` workflow, evidence linking to exact transcript segments |
-| **TTS** | Browser Web Speech API + `edge-tts` + `DhVaani-0.5` with consent-gated voice cloning | Automated audio cleanup/retention policies |
-| **Technical Feasibility** | *Design specified below (not yet implemented)* | Read-only GitHub/repo indexing, file/line evidence citations |
-| **Stakeholder Review** | *Not implemented* | Expiring/revocable shareable review links, attributed external comments/approvals |
-
----
-
-## Planned Architecture: Phase 4 — Technical Feasibility Investigation Service (Design Only)
-
-> **Status:** Design specification only (not yet implemented).
+Client projects retain technical feasibility investigation and stakeholder review as project actions. Stakeholder links are tied to immutable scope snapshots and support expiring and revoking access and attributed responses. Read-only feasibility analysis reports repository evidence and distinguishes assumptions and unknowns.
 
 ### Goals & Security Boundaries
 - **Read-only repository access:** Connect via read-only GitHub REST/GraphQL API (fine-grained PAT or GitHub App with `contents:read` only) or a read-only shallow archive/clone in an isolated temp directory.
 - **Zero code execution:** Never run `npm install`, `pip install`, build scripts, or arbitrary repository code. Perform static text/AST/manifest inspection only.
 - **Evidence-first output:** Every technical claim must cite exact `file_path` and `start_line`–`end_line` snippets, and separate **verified findings** (observed in files/manifests) from **AI assumptions** (inferred effort, runtime behavior, or missing context).
 
-### Proposed Module Layout (Preserving Existing Structure)
+### Feasibility modules
 - `server/src/services/feasibility/repo-reader.js` — Read-only adapter (`fetchTree`, `readFileSlice`, `searchCode`) supporting GitHub API or local read-only snapshot.
 - `server/src/services/feasibility/manifest-analyzer.js` — Static parser for `package.json`, `requirements.txt`, `Dockerfile`, and `docker-compose.yml` to identify dependencies and runtime constraints.
 - `server/src/services/feasibility/investigator.js` — Orchestrates keyword/symbol search -> targeted file-slice retrieval -> Zod-validated LLM synthesis (`FeasibilityReportSchema`).
 - `server/src/routes/feasibility.js` — Exposes `POST /api/projects/:projectId/feasibility/investigate` and `GET /api/projects/:projectId/feasibility`.
 
-### Proposed Data Flow & Output Contract
+### Feasibility data flow
 ```mermaid
 flowchart LR
     Req["Spoken/Text Technical Question\n+ Approved Scope"] --> Inv["investigator.js"]
@@ -483,3 +472,22 @@ flowchart LR
     Inv -->|"3. Prompt with evidence"| LLM["llm.js (Zod-validated)"]
     LLM --> Report["Feasibility Report\n{ verified_findings[], dependencies[],\nimpacts[], assumptions[], unknowns[] }"]
 ```
+
+## Find the Missing
+
+`server/src/services/workflows/find-missing.js` exposes `findMissing({ input, selectedUseCaseId?, references?, reviewId?, language? })`. The workspace at `/find-missing` uses the same entry point for first review, reference updates, clarification, workflow switches and draft edits.
+
+| Workflow ID | Accepted material | Specialist result |
+|---|---|---|
+| `client-brief` | Brief or new request, optional pasted approved scope | Shared project extraction, clarification or approved-scope comparison, plus open questions and a scope draft or proposed change summary. This workspace does not change project requirements, scope versions or approvals. |
+| `renovation-quote` | Bathroom site notes, optional quote | Existing bathroom checklist and confirmed-details draft. A checklist match needs confirmation. Different excerpts trigger a comparison question. |
+| `renovation-scope` | Site notes, optional quote | Measurement, materials, labour, exclusions and extra-work checks, with a pre-quote scope draft. |
+| `supplier-delivery` | Invoice or order rows and received counts | Confirmed integer arithmetic using one matching item and unit on each side, separately reported damage and a supplier message draft. Pack conversions and ambiguous matches need user confirmation. |
+| `lesson-learning-gap` | Lesson objective and anonymised observations or work samples | Tentative interpretation, reteaching activity and a check for understanding. |
+
+- `GET /api/find-missing/workflows` returns the five task contracts. `POST /api/find-missing` creates or updates a review. `GET /api/find-missing/reviews` lists saved reviews and `GET /api/find-missing/reviews/:id` reopens one.
+- An explicit ID wins. Auto uses task and reference cues, followed by one validated model decision for unresolved requests when a provider is available. An ambiguous route asks one question. Unsupported requests offer an explicit general review with limited assurance. Invalid classification offers manual selection. A saved route stays active across follow-ups until the user switches it.
+- Each reference is `{ id, type, text }`. Each response returns an `outcome` of `review-ready`, `clarification-needed`, or `more-input-needed`. Findings carry a status, what was checked, an action, and a named checklist item or exact excerpts linked to source IDs. Exact excerpt validation checks provenance. It cannot independently verify the interpretation about an excerpt. Supplier arithmetic uses code and includes ordered, received, signed difference, and damaged quantities.
+- Shared review snapshots live in `missing_reviews`. A request can include `originalTranscript`, `demo`, `confirmed` for supplier quantities, or `followUpTo` for a confirmed finding answer. Use `reviewId` and `revision` for guarded writes. A stable UUID `requestId` lets a caller retry the same operation without adding a review or a follow-up. A draft update carries `draft` on its own alongside the write identifiers. Manual drafts persist through follow-ups in the same workflow. The local data wipe also clears shared review snapshots and request keys.
+- The legacy project, stakeholder, and bathroom routes keep their records and entry points. `GET /api/workflows` stays available for the two legacy entry cards. Speech intake reuses the existing transcription endpoint and saves corrected text separately from the raw transcript.
+- Offline routing and the renovation checklist recognise common task phrases, including tested code-mixed examples, and have limited coverage. Client provider samples are labelled. General and lesson offline review offer a checklist or a classroom check. Supplier order rows use `Item | Quantity | Unit` and received rows add `| Damaged quantity`. Simple English dictated counts can become editable suggestions before confirmation. References currently use pasted text.

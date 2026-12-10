@@ -48,13 +48,13 @@ export default function Settings() {
   }
 
   const handleClearData = async () => {
-    if (!window.confirm('Delete ALL local projects, transcripts, scopes, and change requests? This cannot be undone.')) {
+    if (!window.confirm('Delete all local projects, transcripts, scopes, change requests and renovation reviews? This cannot be undone.')) {
       return
     }
     setClearing(true)
-    await clearAllData()
+    const { error } = await clearAllData()
     setClearing(false)
-    setClearedMsg('All local project data has been deleted.')
+    setClearedMsg(error ? (error.message || error) : 'Local projects and renovation reviews have been deleted.')
   }
 
   return (
@@ -67,7 +67,7 @@ export default function Settings() {
           Settings &amp; Voice Engine
         </h1>
         <p className="text-sm text-ink-muted mt-1">
-          Configure your preferred language, local AI/speech services, and privacy controls.
+          Configure your hosted AI provider, speech services, and privacy controls.
         </p>
       </div>
 
@@ -75,7 +75,7 @@ export default function Settings() {
       <Card className="space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-subtle">
           <h2 className="font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-primary">
-            Local AI &amp; Speech Services
+            Hosted AI &amp; Speech Services
           </h2>
           <Button variant="secondary" size="sm" onClick={refreshStatus}>
             <RefreshCw className="w-3.5 h-3.5" /> Refresh
@@ -84,8 +84,8 @@ export default function Settings() {
 
         <div className="grid grid-cols-1 sm:grid-cols-3 border border-subtle rounded-sm divide-y sm:divide-y-0 sm:divide-x divide-subtle text-xs">
           <StatusItem
-            name={`LLM (${serviceDetails?.llm?.model || 'qwen3.5:9b'})`}
-            ok={serviceStatus.ollama}
+            name={`LLM (${serviceDetails?.llm?.model || 'Groq'})`}
+            ok={serviceStatus.llm}
             mode={serviceDetails?.llm?.mode}
           />
           <StatusItem
