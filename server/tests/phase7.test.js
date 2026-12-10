@@ -200,6 +200,7 @@ describe('Phase 7 — Security, Rate Limiting, Export & AI Failure Handling', ()
       'http://localhost:5174',
       'http://127.0.0.1:4173',
       'http://[::1]:5173',
+      'https://bolobrief.vercel.app',
     ];
 
     for (const origin of allowedOrigins) {

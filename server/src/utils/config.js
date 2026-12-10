@@ -68,9 +68,9 @@ const config = {
     parseInt(process.env.MAX_VOICE_REF_SIZE, 10) ||
     Math.min(parseInt(process.env.MAX_UPLOAD_SIZE, 10) || 25 * 1024 * 1024, 10 * 1024 * 1024),
   dbPath: resolve(process.env.DB_PATH || './data/bolobrief.db'),
-  corsOrigins: (process.env.CORS_ORIGIN || 'http://localhost:5173,http://127.0.0.1:5173')
+  corsOrigins: (process.env.CORS_ORIGIN || 'http://localhost:5173,http://127.0.0.1:5173,https://bolobrief.vercel.app')
     .split(',')
-    .map((s) => s.trim())
+    .map((s) => s.trim().replace(/\/+$/, ''))
     .filter(Boolean),
 };
 
