@@ -22,11 +22,12 @@ function readKeys(prefix) {
 }
 
 const groqKeys = readKeys('GROQ_API_KEY');
+const requestedLlmProvider = (process.env.LLM_PROVIDER || '').trim().toLowerCase();
 
 const config = {
   port: parseInt(process.env.PORT, 10) || 3001,
 
-  llm: { primaryProvider: 'gemini' },
+  llm: { primaryProvider: requestedLlmProvider === 'groq' ? 'groq' : 'gemini' },
 
   // Groq LLM & STT
   groq: {

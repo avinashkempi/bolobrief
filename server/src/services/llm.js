@@ -17,14 +17,18 @@ export async function isAvailable() {
   return Boolean(availableTarget(...textTargets()));
 }
 
-function complete({ provider, model }, key, messages, { jsonMode, temperature = 0.2 }) {
+function complete({ provider, model }, key, messages, { jsonMode, responseSchema, temperature = 0.2 }) {
   if (provider === 'gemini') {
     const instructions = messages.filter(m => m.role === 'system').map(m => ({ text: m.content }));
     return generateContent(key, model, {
       contents: messages.filter(m => m.role !== 'system').map(m => ({
         role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }],
       })),
-      generationConfig: { temperature, ...(jsonMode && { responseMimeType: 'application/json' }) },
+      generationConfig: {
+        temperature,
+        ...(jsonMode && { responseMimeType: 'application/json' }),
+        ...(responseSchema && { responseSchema }),
+      },
       ...(instructions.length && { systemInstruction: { parts: instructions } }),
     });
   }
@@ -51,7 +55,8 @@ export async function chat(messages, options = {}) {
   const candidate = payload?.candidates?.[0];
   if (payload?.promptFeedback?.blockReason || choice?.finish_reason === 'content_filter' ||
       (candidate?.finishReason && !['STOP', 'MAX_TOKENS'].includes(candidate.finishReason))) {
-    return { success: false, error: `${provider} declined the request.` };
+    const reason = payload?.promptFeedback?.blockReason || choice?.finish_reason || candidate?.finishReason;
+    return { success: false, error: `${provider} declined the request (${reason}).` };
   }
   const content = provider === 'groq' ? choice?.message?.content : getCandidateText(candidate);
   if (typeof content !== 'string' || !content.trim()) return { success: false, error: 'Model returned empty content.' };

@@ -38,12 +38,28 @@ function cooldownMs(response, error) {
   return 60_000;
 }
 
+const GEMINI_REJECTED_REASONS = new Set([
+  'API_KEY_INVALID',
+  'API_KEY_EXPIRED',
+  'API_KEY_SERVICE_BLOCKED',
+  'API_KEY_HTTP_REFERRER_BLOCKED',
+  'API_KEY_IP_ADDRESS_BLOCKED',
+  'API_KEY_ANDROID_APP_BLOCKED',
+  'API_KEY_IOS_APP_BLOCKED',
+]);
+
+function formatProviderError(provider, status, error) {
+  const reason = error?.details?.find?.(detail => detail?.reason)?.reason;
+  const detail = [reason, error?.message].filter(Boolean).join(' — ');
+  return detail ? `${provider} returned HTTP ${status}: ${detail}` : `${provider} returned HTTP ${status}.`;
+}
+
 function rejectedKey(provider, status, error) {
   if (status === 401) return true;
   if (provider === 'groq') return status === 403 && ['invalid_api_key', 'api_key_revoked'].includes(error?.code);
   return [400, 403].includes(status) && (error?.details?.some?.(detail =>
-    ['API_KEY_INVALID', 'API_KEY_EXPIRED', 'API_KEY_SERVICE_BLOCKED'].includes(detail.reason))
-    || /API key (?:not valid|expired|has expired|was reported as leaked)/i.test(error?.message || ''));
+    GEMINI_REJECTED_REASONS.has(detail.reason))
+    || /API key (?:not valid|expired|has expired|was reported as leaked)|API_KEY_/i.test(error?.message || ''));
 }
 
 export async function requestWithKeys(primary, fallback, request) {
@@ -63,14 +79,18 @@ export async function requestWithKeys(primary, fallback, request) {
         } catch {
           payload = null;
         }
-      } catch {
-        return { success: false, error: `${provider} request failed or timed out.` };
+      } catch (err) {
+        const cause = err?.cause?.code || err?.message || 'request failed';
+        error = `${provider} request failed (${cause}).`;
+        console.warn(`[hosted-keys] ${error}`);
+        continue;
       }
       if (response.ok) return { success: true, payload, ...target };
 
-      error = `${provider} returned HTTP ${response.status}.`;
+      error = formatProviderError(provider, response.status, payload?.error);
       if (rejectedKey(provider, response.status, payload?.error)) {
         rejected[provider].add(key);
+        console.warn(`[hosted-keys] Disabling rejected ${provider} key: ${error}`);
         continue;
       }
       if (response.status === 429 ||

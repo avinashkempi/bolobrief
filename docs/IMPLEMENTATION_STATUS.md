@@ -4,10 +4,10 @@
 
 ### Hosted API key routing
 
-- Gemini is primary for hosted text inference. Groq Whisper is primary for hosted transcription. The shared key pool rotates past rejected or quota-limited credentials and only switches providers when all usable primary keys are on quota cooldown. Explicit local STT continues to select the speech worker.
-- Changed the hosted adapters, transcription endpoint, service status, Compose defaults and environment reference. The mocks verified Gemini text correction, quota exhaustion and recovery, rejection and service-error handling, and Groq-to-Gemini transcription through `POST /api/stt/transcribe` with code-mixed text and language normalization.
-- Server tests passed **41/41**, client tests passed **6/6**, and the Vite production build, Compose configuration checks and `git diff --check` passed.
-- Live transcription and live quota exhaustion are pending. The routing checks used local provider mocks and synthetic audio bytes.
+- Gemini is primary for hosted text inference (overridable via `LLM_PROVIDER`). Groq Whisper is primary for hosted transcription. The shared key pool rotates past rejected or quota-limited credentials and only switches providers when all usable primary keys are on quota cooldown. Explicit local STT continues to select the speech worker.
+- Hardened `hosted-keys.js`, `config.js`, `llm.js`, and `stt-client.js`: surfaced provider error reasons/causes and blocked-key details, expanded Gemini key-rejection reasons (IP/referrer/app restrictions), added `LLM_PROVIDER` config support, forwarded `responseSchema` and decline reasons in `llm.js`, and guarded Gemini STT inline audio payloads at 14 MiB.
+- Server tests passed **42/42** (`cd server && npm test`, including mocked Gemini blocked-key rotation, `responseSchema` forwarding, and Groq-to-Gemini transcription).
+- Live Gemini API verification from this environment was blocked by the sandbox proxy timeout; live verification requires running `cd server && npm run test:live -- gemini` locally.
 
 ### Spot the Gap release checks
 

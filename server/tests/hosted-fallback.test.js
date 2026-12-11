@@ -181,3 +181,38 @@ test('Express transcription uses Groq keys before sending audio to Gemini', asyn
   assert.equal((await transcribe())[1].language, 'kn-IN');
   assert.deepEqual(calls, ['speech-first']);
 });
+
+test('Gemini surfaces detailed errors, forwards responseSchema, and rotates on blocked keys', async t => {
+  config.gemini.keys = ['gemini-blocked', 'gemini-ok'];
+  const calls = [];
+  let sawSchema = null;
+  const mock = createServer(async (req, res) => {
+    const key = req.headers['x-goog-api-key'];
+    calls.push(key);
+    let raw = '';
+    for await (const chunk of req) raw += chunk;
+    const body = JSON.parse(raw);
+    sawSchema = body.generationConfig?.responseSchema || null;
+    res.setHeader('Content-Type', 'application/json');
+    if (key === 'gemini-blocked') {
+      res.writeHead(403);
+      return res.end(JSON.stringify({
+        error: { message: 'IP not allowed', details: [{ reason: 'API_KEY_IP_ADDRESS_BLOCKED' }] },
+      }));
+    }
+    return res.end(JSON.stringify(geminiReply({ ok: true })));
+  });
+  config.gemini.url = await listen(t, mock);
+
+  const responseSchema = { type: 'OBJECT', properties: { ok: { type: 'BOOLEAN' } }, required: ['ok'] };
+  const okRes = await chatJSON([{ role: 'user', content: 'hi' }], { responseSchema });
+  assert.equal(okRes.success, true);
+  assert.deepEqual(okRes.parsed, { ok: true });
+  assert.deepEqual(sawSchema, responseSchema);
+  assert.deepEqual(calls.splice(0), ['gemini-blocked', 'gemini-ok']);
+
+  config.gemini.keys = ['gemini-blocked'];
+  const errRes = await chatJSON([{ role: 'user', content: 'hi' }]);
+  assert.equal(errRes.success, false);
+  assert.equal(calls.length, 0);
+});
