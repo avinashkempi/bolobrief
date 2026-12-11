@@ -119,83 +119,6 @@
 
 @layer components {
 
-  .page-title {
-    font-family: var(--font-serif);
-    font-size: clamp(2.5rem, 5vw, 4rem);
-    line-height: 1;
-    letter-spacing: -0.02em;
-    text-wrap: balance;
-    overflow-wrap: anywhere;
-  }
-
-  .section-title {
-    font-family: var(--font-serif);
-    font-size: 1.75rem;
-    line-height: 1.1;
-    letter-spacing: -0.02em;
-  }
-
-  .panel {
-    min-width: 0;
-    border: 1px solid var(--border-subtle);
-    border-radius: 2px;
-    background: var(--bg-elevated);
-  }
-
-  .panel-muted {
-    background: var(--bg-surface);
-  }
-
-  .status-pill {
-    border-color: color-mix(in srgb, currentColor 24%, transparent);
-    background: color-mix(in srgb, currentColor 7%, var(--bg-elevated));
-  }
-
-  .action:disabled {
-    color: var(--text-muted);
-    background: var(--bg-surface);
-    border-color: var(--border-subtle);
-    cursor: not-allowed;
-  }
-
-  .workspace-field:disabled {
-    background: var(--bg-surface);
-    color: var(--text-muted);
-    cursor: not-allowed;
-  }
-
-  .selectable-row {
-    border-inline-start: 3px solid transparent;
-  }
-
-  .selectable-row[aria-expanded="true"],
-  .selectable-row[aria-current] {
-    background: var(--bg-elevated);
-    color: var(--text-primary);
-    border-inline-start-color: var(--accent);
-  }
-
-  .finding-list {
-    display: grid;
-    gap: 0.5rem;
-  }
-
-  @media (min-width: 64rem) {
-    .finding-list {
-      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-      grid-template-rows: repeat(var(--finding-count), auto) 1fr;
-      column-gap: 1rem;
-    }
-
-    .finding-list > li { display: contents; }
-    .finding-list > li > button { grid-column: 1; }
-    .finding-list > li > .finding-detail {
-      grid-column: 2;
-      grid-row: 1 / -1;
-      align-self: start;
-    }
-  }
-
   /* Tactile hardware press + smooth 150ms theme transition */
   .tactile-press {
     transition:
@@ -313,6 +236,14 @@
     line-height: 1.5;
   }
 
+  .task-choice {
+    background: var(--bg-elevated);
+    transition: background-color 150ms var(--ease-tactile);
+  }
+
+  .task-choice:hover {
+    background: var(--bg-surface);
+  }
 }
 
 @layer components {
@@ -327,10 +258,11 @@
 
   .task-row {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 1rem;
-    padding: clamp(1rem, 2.25vw, 1.5rem);
+    padding: 1.15rem;
+    background: var(--bg-elevated);
   }
 
   .task-row:hover {
