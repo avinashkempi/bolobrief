@@ -1,25 +1,27 @@
 import { Link, useLocation } from 'react-router-dom'
-import { LayoutGrid, FolderOpen, SlidersHorizontal, Menu, X, Command } from 'lucide-react'
+import { LayoutGrid, FolderOpen, History, SlidersHorizontal, Menu, X, Command } from 'lucide-react'
 import { useState } from 'react'
 import { useApp } from '../../contexts/AppContext.jsx'
 import { ThemeToggle } from '../common/ThemeToggle.jsx'
 
 export function Sidebar({ onOpenCommand }) {
   const location = useLocation()
-  const { serviceStatus, serviceDetails, demoMode } = useApp()
+  const { serviceStatus, serviceDetails, demoMode, loadingSettings } = useApp()
   const [mobileOpen, setMobileOpen] = useState(false)
 
   const navItems = [
     { to: '/', label: 'Tasks', icon: LayoutGrid },
-    { to: '/find-missing#saved-reviews', label: 'Recent reviews', icon: FolderOpen },
+    { to: '/find-missing#saved-reviews', label: 'Recent reviews', icon: History },
     { to: '/projects', label: 'Projects', icon: FolderOpen },
     { to: '/settings', label: 'Settings', icon: SlidersHorizontal },
   ]
 
-  const isActive = (path) => {
-    if (path === '/') return location.pathname === '/' || location.pathname.startsWith('/workflows/') || location.pathname === '/projects/new'
-    return location.pathname.startsWith(path.split('#')[0]) && location.pathname !== '/projects/new'
-  }
+  const { pathname, hash } = location
+  const isSavedReviews = pathname.startsWith('/find-missing/') || (pathname === '/find-missing' && hash === '#saved-reviews')
+  const current = isSavedReviews ? '/find-missing#saved-reviews'
+    : pathname === '/settings' ? '/settings'
+      : (pathname === '/projects' || pathname.startsWith('/projects/')) && pathname !== '/projects/new' ? '/projects'
+        : pathname.startsWith('/review/') ? null : '/'
 
   const telemetry = [
     { label: 'LLM ENGINE', ok: serviceStatus.llm, mode: serviceDetails?.llm?.mode },
@@ -74,22 +76,19 @@ export function Sidebar({ onOpenCommand }) {
         </p>
         {navItems.map((item) => {
           const Icon = item.icon
-          const active = isActive(item.to)
+          const active = current === item.to
           return (
             <Link
               key={item.to}
               to={item.to}
               onClick={() => setMobileOpen(false)}
-              aria-current={active ? 'page' : undefined}
-              className={`group relative flex items-center justify-between px-3 py-2.5 rounded-sm text-sm transition-colors duration-150 border ${
+              aria-current={active ? 'location' : undefined}
+              className={`selectable-row group relative flex items-center justify-between px-3 py-2.5 rounded-sm text-sm transition-colors duration-150 border-y border-r ${
                 active
-                  ? 'bg-elevated text-ink-primary font-semibold border-subtle'
-                  : 'text-ink-muted border-transparent hover:bg-canvas/60 hover:text-ink-primary'
+                  ? 'bg-elevated text-ink-primary font-semibold border-y-subtle border-r-subtle'
+                  : 'text-ink-muted border-y-transparent border-r-transparent hover:bg-canvas/60 hover:text-ink-primary'
               }`}
             >
-              {active && (
-                <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] bg-ink-primary" />
-              )}
               <span className="flex items-center gap-2.5">
                 <Icon className={`w-4 h-4 ${active ? 'text-ink-primary' : 'text-ink-muted group-hover:text-ink-primary'}`} />
                 <span>{item.label}</span>
@@ -110,15 +109,16 @@ export function Sidebar({ onOpenCommand }) {
 
         <div className="pt-2.5 border-t border-subtle space-y-2">
           <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-widest text-ink-muted">
-            <span>Local Stack</span>
+            <span>AI &amp; Speech</span>
             <span className={demoMode ? 'text-[var(--status-warning)]' : 'text-ink-primary'}>
-              {demoMode ? 'DEMO MODE' : 'LIVE AI'}
+              {loadingSettings ? 'CHECKING…' : demoMode ? 'DEMO MODE' : serviceStatus.llm ? 'LIVE AI' : 'OFFLINE'}
             </span>
           </div>
           <div className="divide-y divide-subtle">
             {telemetry.map((t) => {
               const badgeText =
-                t.mode === 'external' ? 'CLOUD'
+                loadingSettings ? 'CHECKING…'
+                  : t.mode === 'external' ? 'CLOUD'
                   : t.mode === 'local' ? 'LOCAL'
                     : t.mode === 'browser-fallback' ? 'BROWSER'
                       : t.mode === 'demo' ? 'DEMO' : t.ok ? 'ONLINE' : 'OFFLINE'
@@ -126,7 +126,7 @@ export function Sidebar({ onOpenCommand }) {
                 <div key={t.label} className="py-1.5 flex items-center justify-between font-mono text-[11px]">
                   <span className="text-ink-muted">{t.label}</span>
                   <span className={`inline-flex items-center gap-1.5 ${t.ok ? 'text-[var(--status-success)]' : 'text-ink-muted'}`}>
-                    <span className={`w-1.5 h-1.5 rounded-full ${t.ok ? 'bg-[var(--status-success)]' : 'bg-[var(--status-warning)]'}`} />
+                    <span className={`w-1.5 h-1.5 rounded-full ${t.ok ? 'bg-[var(--status-success)]' : t.mode === 'demo' ? 'bg-[var(--status-warning)]' : 'bg-ink-muted'}`} />
                     {badgeText}
                   </span>
                 </div>
@@ -146,6 +146,7 @@ export function Sidebar({ onOpenCommand }) {
           onClick={() => setMobileOpen(true)}
           className="pointer-events-auto p-2 rounded-sm bg-elevated border border-strong text-ink-primary tactile-press cursor-pointer"
           aria-label="Open menu"
+          aria-expanded={mobileOpen}
         >
           <Menu className="w-4 h-4" />
         </button>

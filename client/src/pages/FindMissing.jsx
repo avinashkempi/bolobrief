@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Plus } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ChevronDown, Plus } from 'lucide-react'
 import { getFictionalCase, getMissingReview, listMissingReviews, listMissingWorkflows, runMissingReview } from '../api/workflows.js'
+import { Badge } from '../components/common/Badge.jsx'
+import { ReviewStatus, reviewOutcomeLabel } from '../components/reviews/ReviewStatus.jsx'
 import { Button } from '../components/common/Button.jsx'
 import { LanguageSelector } from '../components/common/LanguageSelector.jsx'
 import { VoiceCapture } from '../components/voice/VoiceCapture.jsx'
@@ -21,7 +23,7 @@ const hints = {
   observations: 'Remove learner names and identifying details before adding observations or work samples.',
   'approved-scope': 'Paste the approved scope you want to compare against.',
 }
-const messages = { 'review-ready': 'Review ready', 'clarification-needed': 'Choose a workflow', 'more-input-needed': 'More input needed' }
+const findingColors = { missing: 'amber', ambiguous: 'amber', conflicting: 'rose', unverified: 'blue' }
 const path = (id) => `/find-missing/${id}`
 const message = (error) => error?.message || error
 const workflowTitle = (workflows, id) => (id !== 'auto' && reviewTaskTitle(id)) || workflows.find((workflow) => workflow.id === id)?.title
@@ -45,8 +47,8 @@ function ReferenceFields({ references, types, setReferences, confirmed, setConfi
   }
 
   return (
-    <fieldset className="space-y-3 border-t border-subtle pt-4">
-      <legend className="font-editorial text-2xl pr-2">References</legend>
+    <fieldset className="panel panel-muted space-y-3 px-4 pb-4 pt-2">
+      <legend className="px-1.5 text-sm font-semibold">References <span className="font-normal text-ink-muted">· {references.length ? `${references.length} added` : 'None added'}</span></legend>
       {references.map(({ id, type, text }) => (
         <div key={id} className="space-y-2 border-b border-subtle pb-3">
           <label className="block text-sm font-medium">
@@ -78,9 +80,11 @@ function ReferenceFields({ references, types, setReferences, confirmed, setConfi
   )
 }
 
-function ReviewResult({ review, workflows, onChoose, onAnswer, busy }) {
+function ReviewResult({ review, workflows, onChoose, onAnswer, busy, answer, answerForm }) {
+  const [inspectedId, setInspectedId] = useState(null)
   if (!review) return null
   const { details, findings, limits, mismatch, outcome, sources } = review
+  const activeFinding = findings?.find(({ id }) => id === inspectedId) || findings?.[0]
   const editor = { 'project-quote': 'Edit quote', 'supplier-delivery': 'Delivery rows and reports', 'lesson-learning-gap': 'Edit lesson plan' }[review.workflowId]
   const sourceName = (id) => {
     const index = sources.findIndex(({ sourceId }) => sourceId === id)
@@ -88,21 +92,28 @@ function ReviewResult({ review, workflows, onChoose, onAnswer, busy }) {
     return source ? `${labels[source.kind] || source.kind} · Source ${index + 1}` : id
   }
   return (
-    <section aria-labelledby="review-result" className="space-y-4 border-t border-subtle pt-5">
-      <div>
-        <h2 id="review-result" className="font-editorial text-3xl">{messages[outcome]}</h2>
-        {review.workflowId && <p className="text-sm text-ink-muted">
-          {workflowTitle(workflows, review.workflowId)}{review.selection === 'auto' ? ' · Matched by Auto' : ''}
-        </p>}
-        {review.route?.reason && review.workflowId && <p className="text-sm text-ink-muted">{review.route.reason}</p>}
-        {review.transcriptDemo && <p className="text-sm text-[var(--status-warning)]">Includes a sample transcript.</p>}
-        {review.analysisDemo && <p className="text-sm text-[var(--status-warning)]">Sample analysis.</p>}
-      </div>
-      <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
-        {findings?.length > 0 && <span className="text-ink-muted">{findings.length} open {findings.length === 1 ? 'finding' : 'findings'}</span>}
-        {editor && outcome === 'review-ready' && <a href="#task-output" className="underline underline-offset-4">{editor}</a>}
-        {Boolean(sources.length) && <a href="#review-sources" className="underline underline-offset-4">Sources checked</a>}
-      </div>
+    <section aria-labelledby="review-result" className="panel space-y-5 p-4 sm:p-6">
+      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-subtle pb-4">
+        <div className="min-w-0 space-y-2">
+          <h2 id="review-result" className="section-title">{reviewOutcomeLabel(outcome)}</h2>
+          {review.workflowId && <p className="text-sm font-semibold">
+            {workflowTitle(workflows, review.workflowId)}{review.selection === 'auto' ? ' · Matched by Auto' : ''}
+          </p>}
+          {review.route?.reason && review.workflowId && <p className="text-sm text-ink-muted">{review.route.reason}</p>}
+          {(review.transcriptDemo || review.analysisDemo) && <div className="flex flex-wrap gap-2">
+            {review.transcriptDemo && <Badge color="amber">Includes a sample transcript</Badge>}
+            {review.analysisDemo && <Badge color="amber">Sample analysis</Badge>}
+          </div>}
+        </div>
+        {findings?.length > 0 && <div className="flex items-baseline gap-2 border-l border-subtle pl-3">
+          <strong className="font-mono text-2xl tabular-nums">{findings.length}</strong>
+          <span className="text-sm text-ink-muted">open {findings.length === 1 ? 'finding' : 'findings'}</span>
+        </div>}
+      </header>
+      {(editor && outcome === 'review-ready' || sources.length > 0) && <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+        {editor && outcome === 'review-ready' && <a href="#task-output" className="font-semibold underline underline-offset-4">{editor}</a>}
+        {sources.length > 0 && <a href="#review-sources" className="text-ink-muted underline underline-offset-4">Sources checked</a>}
+      </div>}
       {limits && <p className="text-sm text-ink-muted">{limits}</p>}
       {mismatch && <div className="flex flex-wrap gap-2 items-center">
         <p className="text-sm">{mismatch.message}</p>
@@ -115,22 +126,38 @@ function ReviewResult({ review, workflows, onChoose, onAnswer, busy }) {
       {review.needed && <ul className="list-disc pl-5 text-sm space-y-1">{review.needed.map((item) => <li key={item}>{item}</li>)}</ul>}
       {findings?.length === 0 && <p className="text-sm text-ink-muted">No open findings in the material reviewed.</p>}
       {findings?.length > 0 && (
-        <ul className="border-y border-subtle divide-y divide-subtle">
-          {findings.map(({ id, item, status, checked, nextAction, whyItMatters, checklist, evidence }) => (
-            <li key={id} className="py-4 space-y-2">
-              <div className="flex flex-wrap justify-between gap-2"><h3 className="font-semibold">{item}</h3><span data-status={status} className="review-status capitalize text-sm">{status}</span></div>
-              <p className="text-sm">{checked}</p>
-              {checklist && checklist !== item && <p className="text-xs text-ink-muted">{checklist}</p>}
-              {evidence.map(({ sourceId, quote }, index) => (
-                <blockquote key={`${sourceId}-${index}`} className="border-l-2 border-strong pl-3 text-sm text-ink-muted whitespace-pre-wrap wrap-anywhere">
-                  <span className="block font-medium text-xs">{sourceName(sourceId)}</span>{quote}
-                </blockquote>
-              ))}
-              {whyItMatters && <p className="text-sm text-ink-muted">{whyItMatters}</p>}
-              <p className="text-sm font-medium">{nextAction}</p>
-              <button type="button" className="text-sm underline underline-offset-4" disabled={busy} onClick={() => onAnswer(id)}>Answer this finding</button>
-            </li>
-          ))}
+        <ul role="list" className="finding-list" style={{ '--finding-count': findings.length }}>
+          {findings.map(({ id, item, status, checked, nextAction, whyItMatters, checklist, evidence }) => {
+            const expanded = activeFinding.id === id
+            return (
+              <li key={id} className="min-w-0">
+                <button type="button" aria-expanded={expanded} aria-controls={`finding-${id}`}
+                  onClick={() => setInspectedId(id)}
+                  className="panel panel-muted selectable-row tactile-press flex w-full min-w-0 items-center gap-2 p-3 text-left cursor-pointer hover:text-ink-primary">
+                  <span className="min-w-0 flex-1 space-y-1.5">
+                    <span className={`block wrap-anywhere text-sm font-semibold ${expanded ? '' : 'text-ink-muted'}`}>{item}</span>
+                    <Badge color={findingColors[status]} dot className="capitalize">{status}</Badge>
+                  </span>
+                  <ChevronDown size={16} aria-hidden="true" className={expanded ? 'shrink-0 rotate-180 lg:-rotate-90' : 'shrink-0 text-ink-muted lg:-rotate-90'} />
+                </button>
+                <div id={`finding-${id}`} hidden={!expanded} className="finding-detail panel mt-2 space-y-3 p-4 lg:mt-0 lg:p-5">
+                  <h3 className="font-display text-lg font-bold wrap-anywhere">{item}</h3>
+                  <p className="text-sm">{checked}</p>
+                  {checklist && checklist !== item && <p className="text-xs text-ink-muted">{checklist}</p>}
+                  {evidence.map(({ sourceId, quote }, index) => (
+                    <blockquote key={`${sourceId}-${index}`} className="border-l-2 border-strong bg-surface px-3 py-2 text-sm whitespace-pre-wrap wrap-anywhere">
+                      <span className="mb-1 block font-medium text-xs text-ink-muted">{sourceName(sourceId)}</span>{quote}
+                    </blockquote>
+                  ))}
+                  {whyItMatters && <p className="text-sm text-ink-muted">{whyItMatters}</p>}
+                  <div className="space-y-3 border-t border-subtle pt-3">
+                    <p className="text-sm font-semibold">{nextAction}</p>
+                    {answer === id ? answerForm : <Button size="sm" variant="secondary" disabled={busy} onClick={() => onAnswer(id)}>Answer this finding</Button>}
+                  </div>
+                </div>
+              </li>
+            )
+          })}
         </ul>
       )}
       {review.workflowId === 'general' && review.output && <div className="space-y-2 text-sm">
@@ -251,7 +278,7 @@ function ReviewWorkspace({ initialReview, workflows, initialWorkflow }) {
     })
   }
 
-  const workflowPicker = <label className="block text-sm font-medium flex-1 min-w-48">
+  const workflowPicker = <label className="block text-sm font-medium flex-1 min-w-0 basis-48">
     Task
     <select value={selection} disabled={locked} onChange={(event) => { setSelection(event.target.value); setAnswer('') }} className="workspace-field mt-1">
       <option value="auto">Auto</option>
@@ -259,19 +286,46 @@ function ReviewWorkspace({ initialReview, workflows, initialWorkflow }) {
     </select>
   </label>
 
+  const capture = !busy && <VoiceCapture voice={voice} label={review ? 'Record follow-up' : 'Record what you want checked'} />
+  const sourceNotice = source && <p className={source.demo ? 'text-sm text-[var(--status-warning)]' : 'text-sm text-ink-muted'}>
+    {source.demo ? 'Sample transcript. ' : ''}Correct the transcript before submitting.
+  </p>
+  const notesField = <label className="block text-sm font-medium">
+    {correcting ? 'Correct the reviewed account' : selectedAnswer ? `Confirmed answer for ${selectedAnswer.item}` : review ? 'Follow-up or additional notes' : 'What would you like checked?'}
+    <textarea ref={inputField} value={input} onChange={(event) => {
+      setInput(event.target.value)
+      if (!event.target.value) setSource(null)
+    }} rows={review ? 3 : 6} maxLength={16000} className="workspace-field mt-1"
+      autoFocus={Boolean(selectedAnswer)}
+      placeholder={source ? 'Review and correct the transcript' : review ? 'Type a follow-up' : 'Tell us what happened and what you’re trying to check.'} />
+  </label>
+  const submitButton = <Button type="submit" disabled={locked || !canSubmit}>
+    {busy ? 'Reviewing…' : review ? 'Update review' : 'Review material'} <ArrowRight size={16} />
+  </Button>
+  const answerForm = selectedAnswer && !caseSelected && <form onSubmit={submit} className="space-y-3">
+    {capture}
+    <fieldset disabled={locked} className="space-y-2">
+      {notesField}
+      {sourceNotice}
+    </fieldset>
+    <div className="flex flex-wrap gap-2">
+      {submitButton}
+      <Button variant="ghost" disabled={locked} onClick={() => setAnswer('')}>Clear selected finding</Button>
+    </div>
+  </form>
+
   return (
     <div className="space-y-6">
-      {!caseSelected && <ReviewResult review={review?.workflowId === 'interview-accounts' ? null : review} workflows={workflows} busy={locked} onChoose={(choice) => submit(null, choice)} onAnswer={(id) => {
+      {!caseSelected && <ReviewResult review={review?.workflowId === 'interview-accounts' ? null : review} workflows={workflows} busy={locked} onChoose={(choice) => submit(null, choice)} answer={answer} answerForm={answerForm} onAnswer={(id) => {
         setCorrecting(false)
         setAnswer(id)
-        inputField.current?.focus()
       }} />}
-      {caseSelected ? <div className="space-y-4">
+      {caseSelected ? <div className="panel space-y-5 p-4 sm:p-6">
         {workflowPicker}
         {caseError ? <p role="alert">{message(caseError)}</p> : <InterviewCase descriptor={caseDescriptor} review={review?.workflowId === 'interview-accounts' ? review : null} busy={locked}
           start={() => save({ selectedUseCaseId: 'interview-accounts', interview: { caseId: 'studio-lockup' }, ...(referencesChanged ? { references: savedReferences } : {}) })} save={save} />}
-      </div> : <form onSubmit={submit} className="space-y-4">
-        <fieldset disabled={locked} className="space-y-3">
+      </div> : <form onSubmit={submit} aria-label={review ? 'Update review' : 'Review material'} className="panel space-y-5 p-4 sm:p-6">
+        <fieldset disabled={locked} className="space-y-3 border-b border-subtle pb-4">
           <div className="flex flex-wrap items-end gap-3">
             {workflowPicker}
             <LanguageSelector value={language} onChange={setLanguage} />
@@ -284,32 +338,23 @@ function ReviewWorkspace({ initialReview, workflows, initialWorkflow }) {
           </label>}
           {workflow && <p className="text-sm text-ink-muted">{workflow.description} {workflow.required}</p>}
         </fieldset>
-        {!busy && <VoiceCapture voice={voice} label={review ? 'Record follow-up' : 'Record what you want checked'} />}
+        {!selectedAnswer && capture}
         <fieldset disabled={locked} className="space-y-4">
-          <label className="block text-sm font-medium">
-            {correcting ? 'Correct the reviewed account' : selectedAnswer ? `Confirmed answer for ${selectedAnswer.item}` : review ? 'Follow-up or additional notes' : 'What would you like checked?'}
-            <textarea ref={inputField} value={input} onChange={(event) => {
-              setInput(event.target.value)
-              if (!event.target.value) setSource(null)
-            }} rows={review ? 3 : 6} maxLength={16000} className="workspace-field mt-1"
-              placeholder={source ? 'Review and correct the transcript' : review ? 'Type a follow-up' : 'Tell us what happened and what you’re trying to check.'} />
-          </label>
+          {!selectedAnswer && notesField}
           {review?.input && <button type="button" className="text-sm underline underline-offset-4" onClick={() => {
             setCorrecting(!correcting); setAnswer(''); setInput(correcting ? '' : review.input); inputField.current?.focus()
           }}>{correcting ? 'Cancel source correction' : 'Correct the reviewed account'}</button>}
-          {selectedAnswer && <p className="text-sm">{selectedAnswer.nextAction} <button type="button" className="underline" onClick={() => setAnswer('')}>Clear selected finding</button></p>}
           {selection === 'supplier-delivery' && <p className="text-xs text-ink-muted">
             To dictate a count, use a line such as “Received 20 boxes of matte tile, 2 damaged”.
           </p>}
-          {source && <p className={source.demo ? 'text-sm text-[var(--status-warning)]' : 'text-sm text-ink-muted'}>
-            {source.demo ? 'Sample transcript. ' : ''}Correct the transcript before submitting.
-          </p>}
+          {!selectedAnswer && sourceNotice}
           <ReferenceFields references={references} types={types} setReferences={setReferences}
             confirmed={confirmed} setConfirmed={setConfirmed} suggestion={review?.details?.suggestedReceived} />
         </fieldset>
-        <Button type="submit" disabled={locked || !canSubmit}>
-          {busy ? 'Reviewing…' : review ? 'Update review' : 'Review material'} <ArrowRight size={16} />
-        </Button>
+        {!selectedAnswer && <div className="flex flex-wrap items-center gap-3 border-t border-subtle pt-4">
+          {submitButton}
+          {!locked && !canSubmit && <p className="text-sm text-ink-muted">{review ? 'Add notes or change the review to update it.' : 'Add notes, a recording, or a reference to begin.'}</p>}
+        </div>}
       </form>}
       {['supplier-delivery', 'project-quote', 'lesson-learning-gap'].includes(selection) && <div id="task-output" className="space-y-6 scroll-mt-20">
       {selection === 'supplier-delivery' && <DeliveryEditor key={`delivery-${review?.revision}`}
@@ -319,14 +364,14 @@ function ReviewWorkspace({ initialReview, workflows, initialWorkflow }) {
       {review?.workflowId === selection && review.outcome === 'review-ready' && ['supplier-delivery', 'lesson-learning-gap'].includes(selection) &&
         <OutputEditor key={`outputs-${review.revision}`} review={review} busy={locked} save={save} />}
       </div>}
-      {!caseSelected && review?.workflowId === selection && !['supplier-delivery', 'lesson-learning-gap'].includes(selection) && review?.draft != null && <section className="border-t border-subtle pt-4 space-y-3">
+      {!caseSelected && review?.workflowId === selection && !['supplier-delivery', 'lesson-learning-gap'].includes(selection) && review?.draft != null && <section className="panel space-y-3 p-4 sm:p-6">
         <label className="block font-editorial text-2xl">Editable draft
           <textarea value={draft} className="workspace-field font-mono mt-2" maxLength={32000} rows={9} disabled={locked}
             onChange={(event) => setDraft(event.target.value)} />
         </label>
         <Button variant="secondary" disabled={locked || draft === review.draft} onClick={() => save({ draft })}>Save draft</Button>
       </section>}
-      {(error || notice || busy) && <p role={error ? 'alert' : 'status'} className="text-sm sticky bottom-3 border border-subtle p-3 bg-elevated">
+      {(error || notice || busy) && <p role={error ? 'alert' : 'status'} className={`panel text-sm sticky bottom-3 z-10 p-3 border-l-2 ${error ? 'border-l-[var(--status-danger)]' : busy ? 'border-l-accent' : 'border-l-[var(--status-success)]'}`}>
         {busy ? 'Saving review…' : error ? message(error) : notice}
         {error?.code === 'REVISION_CONFLICT' && <button type="button" className="underline ml-2" onClick={() => window.location.reload()}>Reopen latest review</button>}
       </p>}
@@ -365,25 +410,25 @@ export default function FindMissing() {
   const requested = query.get('workflow')
   const initialWorkflow = workflows?.some(({ id }) => id === requested) ? requested : 'auto'
   return (
-    <div className="max-w-4xl space-y-6">
+    <div className="max-w-5xl space-y-6">
       <header className="space-y-3 border-b border-subtle pb-5">
         <Link to={id ? '/find-missing' : '/'} className="inline-flex items-center gap-2 text-sm text-ink-muted"><ArrowLeft size={15} />{id ? 'New or saved reviews' : 'All tasks'}</Link>
-        <h1 className="font-editorial text-5xl">{workflowTitle(workflows || [], id ? result?.data?.review?.workflowId : initialWorkflow) || 'Spot the Gap'}</h1>
+        <h1 className="page-title">{workflowTitle(workflows || [], id ? result?.data?.review?.workflowId : initialWorkflow) || 'Spot the Gap'}</h1>
       </header>
       {error ? <p role="alert">{message(error)}</p>
         : workflows && (!id || result?.id === id)
           ? <ReviewWorkspace key={id || initialWorkflow} initialReview={id ? result.data.review : null} workflows={workflows} initialWorkflow={initialWorkflow} />
           : <p role="status">Loading review workspace…</p>}
       {!id && saved?.error && <p role="alert">{message(saved.error)}</p>}
-      {!id && saved?.data && <section id="saved-reviews" className="space-y-3">
-        <h2 className="font-editorial text-3xl">Saved reviews</h2>
+      {!id && saved?.data && <section id="saved-reviews" className="panel panel-muted space-y-3 p-4 sm:p-6 scroll-mt-20">
+        <h2 className="section-title">Saved reviews</h2>
         {!saved.data.reviews.length && <p className="text-sm text-ink-muted">No shared reviews saved yet.</p>}
         <ul className="border-y border-subtle divide-y divide-subtle">
           {saved.data.reviews.map((item) => (
             <li key={item.reviewId}>
-              <Link to={path(item.reviewId)} className="flex flex-wrap justify-between gap-2 py-3 text-sm hover:bg-surface">
-                <span className="wrap-anywhere">{item.workflowId === 'interview-accounts' ? 'Fictional interview review' : item.input?.slice(0, 90) || workflowTitle(workflows || [], item.workflowId) || 'Review'}</span>
-                <span className="text-ink-muted">{messages[item.outcome]}{item.demo ? ' · Demo' : ''}</span>
+              <Link to={path(item.reviewId)} className="flex flex-wrap items-center justify-between gap-2 px-2 py-3 text-sm hover:bg-elevated">
+                <span className="wrap-anywhere font-semibold">{item.workflowId === 'interview-accounts' ? 'Fictional interview review' : item.input?.slice(0, 90) || workflowTitle(workflows || [], item.workflowId) || 'Review'}</span>
+                <ReviewStatus outcome={item.outcome} sample={item.demo} />
               </Link>
             </li>
           ))}
