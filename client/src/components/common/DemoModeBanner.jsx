@@ -20,7 +20,7 @@ export function DemoModeBanner() {
             Demo Mode Active
           </span>
           <span className="text-ink-muted">
-            Client brief analysis uses sample results. Bathroom checklist reviews can use your own text.
+            Client brief analysis can show sample results. Quote, delivery, lesson and general reviews can use your own text offline.
           </span>
         </p>
       </div>

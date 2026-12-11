@@ -419,7 +419,7 @@ export default function ProjectView() {
             </h3>
             {!latestScope ? (
               <div className="space-y-4 text-sm text-ink-muted">
-                <p>Continue clarifying requirements with BoloBrief, then generate your formal Project Scope Agreement.</p>
+                <p>Continue clarifying requirements with Spot the Gap, then generate your formal Project Scope Agreement.</p>
                 <Button variant="primary" className="w-full" onClick={() => setSearchParams({ tab: 'conversation' })}>
                   Open Clarification Chat
                 </Button>

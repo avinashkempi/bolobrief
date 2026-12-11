@@ -1,12 +1,57 @@
-# BoloBrief — Living Implementation Status
+# Spot the Gap — implementation status
 
-> This file is the source of truth for project progress. Update it after every meaningful implementation task. Do not mark work verified without running its acceptance checks.
+**Updated 2026-12-11.** Spot the Gap serves five homepage actions through the existing React, Express, SQLite and speech-service stack.
 
-- **Last updated** 2026-12-10
-- **Release** Find the Missing
-- **Status** Shared API and app acceptance verified with offline checks, demo speech and a mocked hosted LLM provider. Live provider verification remains open.
+| Area | Observed result |
+|---|---|
+| Quote | Express and desktop/mobile Chrome verified two maintenance visits at ₹4,500, ₹9,000 in the draft, and the same subtotal after confirming included travel. Express verified an open extra travel charge, revision rounds for three design concepts, a fixed quote check, hourly pricing with missing and confirmed hours, a separate monthly recurring subtotal, commercial readiness and exact approved-version linkage. Chrome generated quote PDFs in both themes. |
+| Delivery | Express and Chrome verified 24 ordered, 20 received, 4 short, 2 damaged within the 20 and 18 undamaged. Express verified mismatched units, confirmed pack conversion, excess and unknown condition. Edited discrepancy and supplier text survived a save and reopen. |
+| Lesson | Express and Chrome verified the unit-fractions observation, both tentative explanations and an equal-strip activity. The edited activity and check survived reopen. |
+| Interviews | Express and Chrome verified attributed excerpts, separate time fields and the day/event question in the fictional case. Confirm, reject and leave-open decisions survived reopen. Retries recorded a single decision and stale writes returned 409. |
+| General and routing | Express matched or requested expected clarification in **24/24** offline routing fixtures, including explicit, Auto, ambiguous, unsupported and code-mixed input. That routing test took about **36 ms** with the Express app already running. Chrome verified the blank composer, general offer, one ambiguous routing question and switching on retained material. |
+| Snapshot compatibility | Captured a synthetic project with two approved versions, a change request, v1 stakeholder token, dedicated bathroom review and edited shared review through six legacy endpoints in a disposable SQLite database. Reopened and compared all six after upgrade. Used SQLite’s backup API, then separately reopened the copied database through the upgrade and a restored copy through the previous code. Existing IDs, approved scope content, link target and edited draft matched the capture. |
+| Persistence and failures | Express verified guarded writes, duplicate request IDs and conflicts, grounded evidence, preserved revision after invalid model evidence, original and corrected sources and source-driven reconfirmation with edited wording retained. No incorrect arithmetic or lost saved edits were observed in the acceptance fixtures. |
+| Mocked hosted inference | Express tests verified credential rejection, quota cooldown and respecting retry eligibility, Gemini fallback and schema correction. Unverified excerpts were rejected after the bounded correction attempt. |
+| Live Groq | The retired `llama-3.3-70b-versatile` returned HTTP 404. `GROQ_MODEL=openai/gpt-oss-120b npm run test:live -- groq` passed synthetic extraction and the Express quote, with the expected ₹9,000. |
+| Live Gemini | The configured `gemini-3.8-flash` returned HTTP 503. `GEMINI_MODEL=gemini-flash-latest npm run test:live -- gemini` passed synthetic extraction and the Express quote, with the expected ₹9,000. |
+| Demo and voice | Credential-free startup and the five offline flows worked with the test keys cleared. Chrome verified a simulated unavailable microphone, text entry, a labelled Hindi sample transcript and a code-mixed correction. Server tests exercised English, Kannada and Hindi transcription fallback and Kannada–English and Hindi–English critical values. Client brief sample analysis remained labelled. |
 
-## Hosted LLM provider update — 2026-12-10
+### Commands and checks
+
+- The `.env.example` reference documents 50 settings from Express, Compose, Vite, speech workers and the Chrome walkthrough. Optional overrides are commented out. Dotenv returned only the two blank provider key slots. A configuration check accepted Render-style port and storage paths and preserved the default upload limit. `docker compose --env-file .env.example config --quiet` and `git diff --check` passed.
+- Pre-upgrade on Node 26.13.1, `npm test` passed **34/34** in `server/` and **6/6** in `client/`. `npm run build` in `client/` passed.
+- Post-upgrade, `npm test` passed **40/40** in `server/` and **6/6** in `client/`. `npm run build` in `client/`, `docker compose config --quiet` and `git diff --check` passed.
+- `sh client/scripts/spot-the-gap-browser.sh` passed all five homepage actions in headless Chrome at 1440 px in light mode and 390 px in dark mode. The check used disposable services and demo speech. It checked keyboard focus, horizontal overflow, saving and reopening, and Chrome PDF generation.
+- Both provider-specific live commands passed with the model values recorded above. Mocked failover and demo results came from separate runs on disposable data.
+
+### Changed areas
+
+- `server/src/services/workflows` and `server/src/routes/find-missing.js` provide the registry contracts, routing, specialist output schemas, versioned snapshots, reviewer decisions and request handling. SQLite table names and project approval routes remain compatible.
+- `client/src/pages`, the shared stylesheet and review editor components provide the five entry points, evidence and output editors, print preview, task switching and the saved review index. `client/scripts` contains the reproducible Chrome walkthrough.
+- `server/src/services/llm.js`, configuration defaults and live smoke tests verify bounded hosted fallback and selected-provider inference through Express. Environment overrides remain active.
+- [README](../README.md), [architecture](ARCHITECTURE.md) and [decisions](DECISIONS.md) describe the shipped behavior.
+
+### Remaining limitations
+
+- Offline interpretation is rule-based. Free-form pricing and delivery text outside supported patterns may need manual lines. References use paste and typed fields. Document extraction and real interview intake are outside this release.
+- Live inference was observed on synthetic extraction and quote input. The configured Gemini Flash model needs a provider recovery or an available override such as the verified alias for its live smoke. Live STT/TTS and a hardware microphone were outside this verification run.
+- The legacy migration and restore rehearsal used synthetic records in disposable copies. A production rollout still requires an operator backup and verification of the actual installation.
+
+## Immediately before the implementation run
+
+**Pre-upgrade baseline, 2026-12-11.** The active deliverables are the five-workflow upgrade plan and its hosted-provider foundation. The application still serves the existing BoloBrief screens. The generic priced quote, full fictional case, new review contracts and five-action redesign are planned.
+
+| Area | Evidence and next check |
+|---|---|
+| Product and UI plan | Replaced the earlier competing release sequences in place. The roadmap carries forward the evidence panel, editable quote, delivery table and existing visual theme. It now requires five complete entries, including the unsure path and interactive fictional case. Requirements, execution guide, architecture, decisions and setup are aligned. |
+| Provider infrastructure | Implemented Groq/Gemini REST adapters, three numbered key slots per provider, legacy key support, credential rejection, provider cooldowns, fallback, schema correction and isolated per-provider smoke commands. Updated server config, Compose, setup, provider labels and fixtures. No new runtime dependencies. |
+| Automated checks | Initial backend run exposed five failures in hosted mocks and fixture setup. Converted fixtures to Groq Chat Completions, isolated real keys from regular tests and added a Gemini HTTP fixture. Final run on Node 26.13.1: `cd server && npm test` passed 34/34, including HTTP-level credential rejection, provider quota cooldown, recovery and Gemini schema correction. `cd client && npm test` passed 6/6. `cd client && npm run build`, `docker compose config --quiet` and `git diff --check` passed. |
+| Next implementation work | Capture pre-upgrade compatibility fixtures, then extend registry metadata, source/decision contracts and the public review endpoint. Complete specialist API acceptance before UI work. |
+| Open evidence | Live Groq/Gemini inference needs the operator’s credentials. The new screens and planned specialist outputs have no release walkthrough yet. |
+
+See the [active roadmap](01_Phase_by_Phase_Roadmap.md) for the implementation sequence. Older findings and verification below refer to their dated releases.
+
+## Historical hosted LLM provider update — 2026-12-10
 
 - **Status** IMPLEMENTED; acceptance checks not run in this session.
 - **Decision** Groq is now the only LLM adapter. Live use requires `GROQ_API_KEY`; missing credentials or demo mode use the labelled demo path. Local speech services remain independent options.
@@ -89,7 +134,7 @@ The sections below capture earlier client-project release milestones and test re
 | 6 | Client / stakeholder review link | VERIFIED | Revocable expiring share link (`/review/:token`) supports read-only review and attributed comment/approval/change request (`phase6.test.js`) |
 | 7 | Hardening, privacy, testing and release | PARTIAL | Rate limiting (`rateLimit.js`), `GET /api/projects/:id/export` + UI button, `phase7.test.js` & `regression-dataset.test.js` (`23/23` backend tests), `client` Vitest (`6/6` tests) + `vite build`, and `README.md`/`.env.example` verified; live Docker Compose startup & local hosted LLM mock/STT/TTS inference pending |
 
-## Active task checklist
+## Original release checklist
 
 ### Phase 0 — Audit
 
@@ -263,7 +308,7 @@ Append one entry after each work session. Keep newest entry at the top.
 
 ---
 
-## Current blockers and open questions
+## Original release blockers and open questions
 
 | Item | Impact | Owner / action | Status |
 |---|---|---|---|

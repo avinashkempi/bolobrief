@@ -8,7 +8,7 @@ import { z } from 'zod';
 
 const testDb = join(tmpdir(), `bolobrief-phase7-${Date.now()}.db`);
 process.env.DB_PATH = testDb;
-process.env.DEMO_MODE = 'auto';
+process.env.DEMO_MODE = 'on';
 process.env.GROQ_API_KEY = 'test-key';
 process.env.GROQ_URL = 'http://127.0.0.1:59999';
 process.env.STT_URL = 'http://127.0.0.1:59998';
@@ -129,9 +129,7 @@ describe('Phase 7 — Security, Rate Limiting, Export & AI Failure Handling', ()
           : JSON.stringify({ title: 'Recovered', count: 3 });
         res.end(JSON.stringify({
           model: config.groq.model,
-          created_at: new Date().toISOString(),
-          message: { role: 'assistant', content },
-          done: true,
+          choices: [{ message: { role: 'assistant', content } }],
         }));
       });
     });
@@ -165,9 +163,7 @@ describe('Phase 7 — Security, Rate Limiting, Export & AI Failure Handling', ()
         res.setHeader('Content-Type', 'application/json');
         res.end(JSON.stringify({
           model: config.groq.model,
-          created_at: new Date().toISOString(),
-          message: { role: 'assistant', content: '' },
-          done: true,
+          choices: [{ message: { role: 'assistant', content: '' } }],
         }));
       });
     });

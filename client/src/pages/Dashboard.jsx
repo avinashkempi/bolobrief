@@ -1,66 +1,59 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, ClipboardList, FileText, Plus } from 'lucide-react'
+import { ArrowRight, Plus } from 'lucide-react'
 import { useProjects } from '../hooks/useProjects.js'
-import { listReviews, listWorkflows, renovationWorkflow } from '../api/workflows.js'
+import { listMissingReviews, listReviews, renovationWorkflow } from '../api/workflows.js'
+import { reviewTasks, reviewTaskTitle } from '../utils/reviewTasks.js'
 import { ProjectCard } from '../components/project/ProjectCard.jsx'
 
 function Tasks() {
-  const [catalog, setCatalog] = useState(null)
-  const [saved, setSaved] = useState(null)
-
+  const [recent, setRecent] = useState(null)
+  const [legacy, setLegacy] = useState(null)
   useEffect(() => {
     let active = true
-    listWorkflows().then((result) => { if (active) setCatalog(result) })
-    listReviews(renovationWorkflow).then((result) => { if (active) setSaved(result) })
+    listMissingReviews().then((result) => { if (active) setRecent(result) })
+    listReviews(renovationWorkflow).then((result) => { if (active) setLegacy(result) })
     return () => { active = false }
   }, [])
-
-  return (
-    <>
-      <header className="border-b border-subtle pb-5">
-        <h1 className="font-editorial text-5xl sm:text-6xl">What are you reviewing?</h1>
-        <p className="mt-2 text-sm text-ink-muted">Choose a task, then speak or type the details you want to check.</p>
-        <Link to="/find-missing" className="mt-4 inline-flex items-center gap-2 text-sm font-semibold underline underline-offset-4">
-          Find the Missing <ArrowRight size={16} />
-        </Link>
-      </header>
-      <section aria-label="Choose a task">
-        {!catalog && <p role="status">Loading tasks…</p>}
-        {catalog?.error && <p role="alert">Could not load tasks. {catalog.error.message || catalog.error}</p>}
-        {catalog?.data && (
-          <div className="grid sm:grid-cols-2 gap-px border border-subtle bg-surface">
-            {catalog.data.workflows.map((task) => {
-              const Icon = task.id === renovationWorkflow ? ClipboardList : FileText
-              return (
-                <Link key={task.id} to={task.startPath} className="task-choice tactile-press p-5 sm:p-7 flex flex-col gap-3">
-                  <div className="flex justify-between items-center"><Icon size={22} /><ArrowRight size={18} /></div>
-                  <h2 className="font-editorial text-3xl">{task.title}</h2>
-                  <p className="text-sm text-ink-muted max-w-[44ch]">{task.description}</p>
-                </Link>
-              )
-            })}
+  return <>
+    <header className="border-b border-subtle pb-5">
+      <p className="mb-2 text-sm text-ink-muted">Find what’s missing before you act.</p>
+      <h1 className="font-editorial text-5xl sm:text-6xl">What would you like to prepare or check?</h1>
+      <p className="mt-3 max-w-2xl text-sm leading-relaxed text-ink-muted">Speak or type what you know. Add a document if you have one. We’ll show what needs clarification and what to do next.</p>
+    </header>
+    <section aria-label="Choose a task" className="border border-subtle divide-y divide-subtle">
+      {reviewTasks.map(({ id, title, description }) =>
+        <Link key={id} to={id === 'auto' ? '/find-missing' : `/find-missing?workflow=${id}`} className="task-row tactile-press">
+          <div>
+            <h2 className="font-editorial text-2xl sm:text-3xl">{title}</h2>
+            <p className="mt-1 text-sm text-ink-muted">{description}</p>
           </div>
-        )}
-      </section>
-      {saved?.error && <p role="alert">Could not load saved renovation reviews. {saved.error.message || saved.error}</p>}
-      {saved?.data?.reviews.length > 0 && (
-        <section className="space-y-3">
-          <h2 className="font-editorial text-3xl">Saved renovation reviews</h2>
-          <ul className="border-y border-subtle divide-y divide-subtle">
-            {saved.data.reviews.map((review) => (
-              <li key={review.id}>
-                <Link to={`/workflows/${renovationWorkflow}/${review.id}`} className="flex items-center justify-between gap-3 p-3 hover:bg-surface">
-                  <span className="text-sm font-medium">{review.title}</span>
-                  <span className="flex items-center gap-3">{Boolean(review.demo) && <span className="text-xs text-[var(--status-warning)]">Demo</span>}<ArrowRight size={16} /></span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-    </>
-  )
+          <ArrowRight size={19} aria-hidden="true" />
+        </Link>)}
+    </section>
+    <section id="recent-reviews" className="space-y-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-subtle pb-3">
+        <h2 className="font-editorial text-3xl">Recent reviews</h2>
+        <Link to="/find-missing#saved-reviews" className="text-sm underline underline-offset-4">View saved reviews</Link>
+      </div>
+      {(recent?.error || legacy?.error) && <p role="alert" className="text-sm">Some saved reviews could not be loaded.</p>}
+      {recent?.data && legacy?.data && !recent.data.reviews.length && !legacy.data.reviews.length &&
+        <p className="text-sm text-ink-muted">Your saved reviews will appear here.</p>}
+      <ul className="divide-y divide-subtle">
+        {recent?.data?.reviews.slice(0, 5).map((review) => <li key={review.reviewId}>
+          <Link to={`/find-missing/${review.reviewId}`} className="flex flex-wrap justify-between gap-2 py-2 text-sm hover:bg-surface">
+            <span className="wrap-anywhere">{review.workflowId === 'interview-accounts' ? 'Fictional interview review' : review.input?.slice(0, 90) || reviewTaskTitle(review.workflowId) || 'Review'}</span>
+            <span className="text-ink-muted">{({ 'review-ready': 'Review ready', 'clarification-needed': 'Choose a task', 'more-input-needed': 'More input needed' })[review.outcome]}{review.demo ? ' · Sample' : ''}</span>
+          </Link>
+        </li>)}
+        {legacy?.data?.reviews.slice(0, 5).map((review) => <li key={review.id}>
+          <Link to={`/workflows/${renovationWorkflow}/${review.id}`} className="flex justify-between gap-3 py-2 text-sm hover:bg-surface">
+            <span>{review.title}{review.demo ? ' · Sample' : ''}</span><span className="text-ink-muted">Bathroom review</span>
+          </Link>
+        </li>)}
+      </ul>
+    </section>
+  </>
 }
 
 export default function Dashboard({ projectsOnly = false }) {

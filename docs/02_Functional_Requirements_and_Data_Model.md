@@ -1,502 +1,76 @@
-# BoloBrief — Functional Requirements, AI Contracts & Data Model
-
-This document turns the roadmap into buildable behaviour and data structures. It is intended to be copied into an IDE agent or used as an engineering specification.
-
----
-
-## 1. Current release requirements
-
-- **Review a client brief.** Capture a corrected transcript or typed request, extract project requirements, and review missing deliverables, ownership and dependencies. Each open finding has a checklist item and a question; use verbatim evidence when available. Preserve project scope approval, history, and decisions against the latest approved baseline.
-- **Check a renovation quote.** Accept corrected bathroom site notes and optional pasted quote text. Check areas, measurements, removal, tile and installation materials, disposal, surface preparation, exclusions, labour and schedule. Cite the checklist item and relevant excerpts from both sources. Differences in wording are prompts for review.
-- **Confirm and draft.** A contractor enters agreed details and chooses to save them. Draft generation uses those answers and preserves unanswered items as open questions. Contractors can edit and save the draft independently. A draft carries no approval. Explicit confirmation is required for prices and commitments.
-- **Shared capture.** Support microphone input through the configured transcription provider plus direct text entry. Preserve source text where captured, allow correction, and label samples. Keep existing project IDs and saved reviews accessible.
-
-The renovation API uses `workflow_reviews.id` as the record ID, scoped by `workflow_id`. Records store original and corrected notes where available, optional quote text, language, demo status, findings, confirmations, an editable draft and a revision. The project lifecycle continues to use its existing IDs and per-project records. See [architecture](ARCHITECTURE.md) for implemented endpoints and storage.
-
-## Original client-project specification
-
-The original project workflow requirements and proposed contracts follow for historical context. The current contract is documented in [architecture](ARCHITECTURE.md) and the source routes and schemas.
-
-## 2. Functional modules
-
-### Module A — Project workspace
-
-Required fields:
-- Project ID.
-- Project title.
-- Description / objective.
-- Project type or domain.
-- Professional role / context (optional).
-- Stakeholder / client label (optional).
-- Preferred language.
-- Currency (default INR, editable).
-- Status: draft, requirements_review, scope_draft, approved, active, completed, archived.
-- Created and updated timestamps.
-
-Actions:
-- Create project.
-- Open project.
-- Rename / archive / delete project.
-- View recent activity.
-- View current approved scope version.
-
-### Module B — Voice brief and transcript
-
-Required UI states:
-- Idle.
-- Permission requested.
-- Recording.
-- Recording paused (if supported).
-- Uploading / processing.
-- Transcript ready.
-- Low confidence / confirmation required.
-- Failed / retry available.
-
-Required fields:
-- Conversation ID.
-- Project ID (nullable for initial brief).
-- Audio reference (optional; do not retain by default).
-- Transcript text.
-- Language selected.
-- Language detected.
-- STT provider and model version.
-- Confidence metadata, if actually supplied by provider.
-- Critical field candidates.
-- User-corrected text.
-- Created timestamp.
-
-Behaviour:
-- Record from browser microphone.
-- Stop recording explicitly.
-- Display duration and processing state.
-- Transcribe using selected provider.
-- Display editable transcript.
-- Allow re-record and manual text input.
-- Ask user to verify currency, amounts, deadlines, dates and quantities.
-- User confirms transcript before AI extraction.
-
-Do not create artificial confidence percentages if the STT model does not provide meaningful confidence data. Use qualitative states such as “Please verify this amount” when uncertain.
-
-### Module C — Requirement extraction
-
-Each requirement should have:
-
-```json
-{
-  "id": "req_001",
-  "category": "functional",
-  "title": "Customer login",
-  "description": "Customers can create accounts and sign in.",
-  "priority": "must",
-  "status": "proposed",
-  "certainty": "explicit",
-  "source_quote": "Customers should have their own accounts.",
-  "source_conversation_id": "conv_001",
-  "acceptance_criteria": [],
-  "assumptions": [],
-  "depends_on": [],
-  "created_at": "ISO-8601"
-}
-```
-
-Allowed categories:
-- business_objective
-- user_role
-- functional
-- non_functional
-- integration
-- data_migration
-- ui_ux
-- security
-- performance
-- constraint
-- budget
-- timeline
-- acceptance_criteria
-- open_question
-
-Allowed certainty values:
-- explicit — said by the user/stakeholder.
-- inferred — logically inferred from statements, but not stated directly.
-- assumed — provisional assumption that needs confirmation.
-- unknown — not enough information.
-
-Allowed priority values:
-- must
-- should
-- could
-- not_planned
-- undecided
-
-AI extraction rules:
-- Do not transform an assumption into an explicit requirement.
-- Preserve source wording and link each requirement to its transcript quote.
-- Merge duplicates only when the meaning is equivalent; retain traceability to all source statements.
-- If two statements conflict, create a conflict to resolve rather than silently choosing one.
-- If the project is not software-related, adapt categories instead of inventing technical sections.
-
-### Module D — Clarification engine
-
-The AI should prioritise questions that materially affect:
-- Deliverables.
-- User roles and permissions.
-- Integrations.
-- Data handling.
-- Security or compliance.
-- Acceptance criteria.
-- Budget.
-- Timeline.
-- Technical feasibility.
-
-Question rules:
-1. Ask one question at a time.
-2. Ask only what is missing or ambiguous.
-3. Do not repeat resolved questions.
-4. Prefer a concrete question over generic “tell me more”.
-5. Provide examples only when they help the user answer.
-6. Accept voice or text answers.
-7. Show which requirement the answer updates.
-8. Allow “not decided yet” and record it as open.
-
-Example:
-
-AI: “Which payment provider should the website use?”
-
-User: “Razorpay.”
-
-AI: “Should refunds be handled through the same payment integration?”
-
-The engine should stop when the remaining unknowns are non-blocking or the user explicitly chooses to proceed with assumptions.
-
-### Module E — Scope document and approval
-
-Scope document structure:
-1. Project overview.
-2. Objective and intended users.
-3. In-scope deliverables.
-4. Out-of-scope items.
-5. Functional requirements.
-6. Non-functional requirements.
-7. Integrations and dependencies.
-8. Assumptions.
-9. Milestones and timeline.
-10. Budget and estimation basis.
-11. Acceptance criteria.
-12. Open decisions.
-
-Approval model:
-- Draft scope can be edited.
-- User must explicitly approve.
-- Approved scope is immutable.
-- Changes to approved content create a new draft version.
-- Only an approved change request can create a new approved baseline.
-- The old baseline remains available.
-
-### Module F — Scope comparison
-
-Input:
-- Latest approved scope version.
-- New transcript / new request.
-- Previously approved change requests.
-
-Output schema:
-
-```json
-{
-  "classification": "OUT_OF_SCOPE",
-  "summary": "The request adds multi-vendor functionality.",
-  "items": [
-    {
-      "new_item": "Seller dashboards",
-      "classification": "OUT_OF_SCOPE",
-      "related_baseline_requirement_ids": [],
-      "reason": "No seller-facing dashboard is included in the approved scope.",
-      "evidence": ["scope version 1.0: In-scope deliverables"],
-      "confidence": "medium",
-      "clarification_needed": true
-    }
-  ],
-  "questions": [
-    "Will sellers receive payments directly or through the platform?"
-  ],
-  "impact": {
-    "effort": null,
-    "timeline": null,
-    "budget": null,
-    "assumptions": []
-  },
-  "recommended_action": "PREPARE_CHANGE_REQUEST"
-}
-```
-
-Allowed classification values:
-- ALREADY_IN_SCOPE
-- OUT_OF_SCOPE
-- MODIFICATION
-- CONFLICT
-- NEEDS_CLARIFICATION
-
-Comparison rules:
-- Compare semantic meaning, not exact word matching.
-- A new phrase may already be covered by a broad approved deliverable.
-- A request that changes the quality/quantity of an existing feature may be a modification, not a wholly new feature.
-- A conflicting request must be flagged.
-- Low-confidence comparison must become NEEDS_CLARIFICATION.
-- Always show the baseline excerpt and new request excerpt.
-- Do not auto-update the baseline.
-
-### Module G — Change request
-
-Fields:
-- Change request ID.
-- Project ID.
-- Baseline scope version ID.
-- Original requirement references.
-- New / modified requirements.
-- Reason for change.
-- Impacted functionality.
-- Dependencies and risks.
-- Effort estimate and estimate basis (optional).
-- Timeline impact and estimate basis (optional).
-- Budget impact and estimate basis (optional).
-- Open questions.
-- Status: draft, submitted_for_review, approved, rejected, deferred.
-- Created and decided timestamps.
-
-Actions:
-- Generate draft.
-- Edit draft.
-- Approve / reject / defer.
-- Export or share.
-- If approved, generate a new scope version and preserve history.
-
-### Module H — Technical feasibility investigation (later phase)
-
-Question types:
-- API / library capability.
-- Existing architecture compatibility.
-- Database/schema impact.
-- Authentication/authorization impact.
-- Performance/scalability impact.
-- Backward compatibility.
-- Security implications.
-- Testing/regression impact.
-
-Report must include:
-- Question and constraints.
-- Conclusion: feasible / feasible with changes / unclear / not feasible based on evidence.
-- Repository files and line ranges.
-- Documentation sources.
-- Dependencies.
-- Required code areas.
-- Risks and unknowns.
-- Suggested proof-of-concept.
-
-Repository access should be read-only by default. If no codebase is connected, label output “general analysis — not verified against your repository”.
-
-## 3. Suggested database model
-
-Use SQLite initially. Normalise project, conversation, requirement and scope data. Keep immutable scope snapshots.
-
-### Tables
-
-**projects**
-- id (PK)
-- title
-- description
-- domain
-- professional_context
-- preferred_language
-- currency
-- status
-- created_at
-- updated_at
-
-**conversations**
-- id (PK)
-- project_id (FK, nullable for initial brief)
-- transcript_original
-- transcript_corrected
-- selected_language
-- detected_language
-- stt_provider
-- stt_model
-- audio_path (nullable; default null after processing)
-- created_at
-
-**requirements**
-- id (PK)
-- project_id (FK)
-- category
-- title
-- description
-- priority
-- status
-- certainty
-- source_quote
-- source_conversation_id (FK)
-- created_at
-- updated_at
-
-**clarification_questions**
-- id (PK)
-- project_id (FK)
-- requirement_id (FK, nullable)
-- question
-- answer
-- status
-- source_conversation_id (FK, nullable)
-- created_at
-- resolved_at
-
-**scope_versions**
-- id (PK)
-- project_id (FK)
-- version_number
-- content_json
-- content_hash
-- status (draft / approved / superseded)
-- approved_by
-- approved_at
-- created_at
-
-**change_requests**
-- id (PK)
-- project_id (FK)
-- baseline_scope_version_id (FK)
-- request_conversation_id (FK)
-- comparison_json
-- proposed_scope_json
-- status
-- decision_note
-- created_at
-- decided_at
-
-**investigations** (later phase)
-- id (PK)
-- project_id (FK)
-- question
-- repository_reference
-- report_json
-- status
-- created_at
-
-## 4. Suggested API contract
-
-- `POST /api/projects` — create project.
-- `GET /api/projects` — list projects.
-- `GET /api/projects/:id` — project detail and latest scope.
-- `PATCH /api/projects/:id` — update project metadata.
-- `POST /api/conversations/transcribe` — transcribe uploaded audio.
-- `POST /api/conversations/:id/confirm` — save corrected transcript.
-- `POST /api/projects/:id/extract-requirements` — extract requirement structure.
-- `POST /api/projects/:id/clarifications` — generate next question.
-- `POST /api/projects/:id/clarifications/:questionId/answer` — save answer.
-- `PATCH /api/requirements/:id` — edit requirement.
-- `POST /api/projects/:id/scope/draft` — generate scope draft.
-- `POST /api/projects/:id/scope/:versionId/approve` — approve baseline.
-- `POST /api/projects/:id/change-requests` — create new request.
-- `POST /api/change-requests/:id/analyze` — compare with baseline.
-- `POST /api/change-requests/:id/approve` — approve proposed change.
-- `POST /api/change-requests/:id/reject` — reject change.
-- `POST /api/projects/:id/investigations` — create feasibility investigation (later phase).
-- `GET /api/health` — service status.
-
-Use schema validation for all inputs and typed error codes for recoverable failures.
-
-## 5. Model/provider architecture
-
-Use adapters so the app can switch providers without changing the product workflow.
-
-Suggested interfaces:
-
-```js
-// STT
-transcribe({ audioBuffer, mimeType, language })
-
-// LLM
-extractRequirements({ transcript, projectContext, language })
-createClarification({ requirements, answers, projectContext, language })
-generateScope({ requirements, projectContext, language })
-compareScope({ approvedScope, newRequest, priorChanges, language })
-
-// TTS
-synthesize({ text, language, voice })
-
-// Provider status
-healthCheck()
-getCapabilities()
-```
-
-Do not hard-code model names into UI components. Keep provider settings in backend configuration.
-
-Hosted LLM model choices should be evaluated against current provider models, language quality, latency and cost. Speech model choices such as SraVaani, Whisper.cpp, DhVaani or other Indic TTS models are separate and must be tested for runtime compatibility, language quality and licensing before integration.
-
-## 6. AI prompt contracts
-
-### Requirement extraction system instruction
-
-“You are a requirements analyst. Extract only information supported by the supplied transcript and project context. Return valid JSON matching the schema. For every requirement, preserve a short source quote. Mark certainty as explicit, inferred, assumed or unknown. Do not invent budget, deadlines, providers, features or acceptance criteria. Identify contradictions and missing information separately. Use the user's preferred language for questions and explanations, while preserving technical terms.”
-
-### Clarification system instruction
-
-“You are conducting a focused requirements clarification. Ask one question at a time. Ask only about material gaps or ambiguity. Do not ask for information already supplied. Prioritise questions that affect scope, security, integrations, acceptance, cost or timeline. If the user does not know, record an open decision rather than guessing.”
-
-### Scope generation system instruction
-
-“Generate an editable project scope from confirmed requirements only. Separate confirmed facts, assumptions, exclusions and open questions. Do not turn suggestions into commitments. Budget, timeline and effort must include their source or estimate basis. Return structured JSON.”
-
-### Scope comparison system instruction
-
-“Compare the new request to the latest approved scope and approved change history. Classify each item as ALREADY_IN_SCOPE, OUT_OF_SCOPE, MODIFICATION, CONFLICT or NEEDS_CLARIFICATION. Use semantic comparison, cite the relevant baseline excerpt and explain the reason. Do not label an item out of scope merely because the words differ. Do not invent cost or timeline impact. If evidence is insufficient, ask a clarification question. Never update the approved scope automatically.”
-
-## 7. Non-functional requirements
-
-- Voice interface usable on modern desktop and mobile browsers.
-- Clear recording and processing states.
-- Transcript correction before any commitment.
-- Persistent data after reload.
-- Project data isolation by owner if authentication is introduced.
-- No secret keys in frontend bundles or Git.
-- Explicit audio-retention setting.
-- Request-size and duration limits.
-- Graceful provider timeouts and retries.
-- Structured logs without storing raw sensitive audio unnecessarily.
-- Accessible keyboard controls and text fallback.
-- Docker demo mode that starts without model weights or secrets.
-
-## 8. Core test scenarios
-
-1. English brief with clear budget and deadline.
-2. Kannada brief with technical English terms.
-3. Hindi-English mixed brief.
-4. Transcript mishears ₹80,000 as ₹18,000 — user must correct it.
-5. Missing payment provider — AI asks one relevant question.
-6. Duplicate requirements — merge while preserving source references.
-7. Contradictory timeline statements — surface a conflict.
-8. No approved baseline — scope comparison must be blocked or clearly marked as preliminary.
-9. New request already covered by baseline — classify ALREADY_IN_SCOPE.
-10. New feature not covered — classify OUT_OF_SCOPE with evidence.
-11. Existing feature needs more capacity — classify MODIFICATION.
-12. New request conflicts with agreed constraint — classify CONFLICT.
-13. Ambiguous request — classify NEEDS_CLARIFICATION.
-14. Approved change — create new scope version without deleting the old one.
-15. Hosted LLM provider unavailable — app remains usable in demo mode.
-16. STT unavailable — text input fallback works.
-17. TTS unavailable — visible response still works.
-18. Audio permission denied — show instructions and fallback.
-19. Docker startup without `.env` — main screen loads.
-20. Client review link — correct scope version is displayed.
-
----
-
-## 9. Definition of done
-
-A feature is complete only when:
-- The UI action is connected to a real backend/API action.
-- Loading, success, empty and error states exist.
-- Data is persisted when required.
-- Critical AI output is schema-validated.
-- A test covers the main behaviour and an error case.
-- It is documented.
-- No unsupported claim is shown as verified.
+# Spot the Gap requirements and review data
+
+This specification describes the target upgrade. Consult [architecture](ARCHITECTURE.md) for today’s endpoints and [implementation status](IMPLEMENTATION_STATUS.md) for evidence of completed work.
+
+## Five ways to start
+
+| Homepage action | Homepage copy | Proposed destination |
+|---|---|---|
+| Prepare or check a quote | Turn a client conversation or draft into an itemised quote. See what’s included and what still needs agreement. | Shared workspace, new `project-quote` handler with prepare/check modes |
+| Check a delivery | Compare what was ordered with what arrived. Flag shortages or damage and draft a message to the supplier. | Shared workspace, existing `supplier-delivery` |
+| Plan what to reteach | Share a lesson goal and anonymised observations. Get a suggested activity and a question to check understanding. | Shared workspace, existing `lesson-learning-gap` |
+| Compare interview accounts | Review what each person said, where details differ, and what needs clarification. | New `interview-accounts` handler with a seeded fictional case |
+| I’m not sure where to start | Describe the situation. The app suggests a workflow or starts a general review. | Blank Auto intake, with a `general` choice |
+
+Keep `client-brief`, `renovation-quote` and `renovation-scope` available to saved reviews and explicit legacy calls. Distinguish a quote’s intended commercial output from a request to compare a change with an approved project scope. Resolve a bathroom checklist request to its appropriate specialist. Treat profession as context only. A developer pricing a job and a contractor counting delivered items should reach quote and delivery respectively.
+
+## Specialist contracts
+
+Every registry entry declares a stable ID and schema version, purpose, examples, exclusions, accepted source roles, minimum inputs by mode, permitted tool names, output schema, and follow-up/stop conditions. The coordinator validates the selection and dispatches to the registered function. Typed returns are `clarification-needed`, `more-input-needed` or `review-ready` with an editable draft when applicable.
+
+| Workflow | Source and reasoning requirements | Deterministic tools and output |
+|---|---|---|
+| Quote | Start from notes alone or compare with a supplied draft. Ask which party owns materials, revisions or travel when relevant. Require the draft for a claim comparing notes to a draft. | Quote line validator, calculator, bathroom/renovation checklist when relevant, optional project baseline lookup, quote renderer. Show client/project, deliverables, pricing, responsibilities/exclusions, schedule/payment, open questions and acceptance. |
+| Delivery | Review order/invoice and receiving rows side by side. Suggest matches from speech, text or pasted lines. Confirm item, unit, count, package conversion and condition. Ask for the missing side of a comparison. | Count reconciler and report renderer. Keep confirmed shortage, excess and damage within the received count traceable to rows. Save both editable discrepancy report and supplier message. |
+| Lesson | Require an objective plus anonymised observed work. Cite the observation for each tentative interpretation. If two misconceptions explain it, ask a discriminating question. A supported objective can yield no gap. | Source lookup and editable lesson output. Provide an activity and check-for-understanding question, preserve teacher edits, and keep conclusions limited to the lesson evidence. |
+| Interviews | Load the fixture by case ID. Show each speaker, interview reference, original wording, interview timestamp and separately claimed event time/day, including uncertain precision. Ask what event each mention describes. | Case-scoped excerpt lookup, link proposal, explicit reviewer decision, append-only history and comparison view. Label every case view and output fictional. The system leaves credibility, guilt and disputed links to human review. |
+| General | Use the supplied account with optional references. Ask for the desired outcome or standard when it changes the review. Offer a specialist route as new evidence clarifies the intent. | Source lookup and checklist. Show what is clear, what appears missing or inconsistent in the supplied material, limits and the next question. Carry sources and answers forward. |
+
+### Quote calculations and readiness
+
+Store currency and decimal amounts explicitly. Use integer minor units for monetary totals and decimal-safe quantity/rate calculations with an explicit currency rounding rule. Separate currencies and recurring periods. Each line keeps the pricing basis, quantity/unit or hours, rate, billing period where applicable, confirmation status, assumptions and source references.
+
+| Basis | Calculation and open items |
+|---|---|
+| Fixed fee | Use the confirmed agreed line fee once. |
+| Unit rate | Confirmed quantity × unit rate. Two visits at ₹4,500 make ₹9,000. “Client supplies parts” belongs in responsibilities. Confirming included travel changes the inclusion text. Unpriced extra travel stays open. |
+| Hourly | Confirmed hours × rate. An hourly rate with unknown hours appears with “effort to be agreed” and stays out of the priced subtotal. |
+| Recurring | Show the agreed charge per billing period separately, including any confirmed multiplier. Require the term before projecting a contract total. |
+
+Label subtotals with which lines they include. Distinguish zero from missing. Keep taxes, fees and exemptions open until supplied. Make revision rounds a question for three design concepts, and choose checks appropriate to software, design, installation, maintenance and consulting. Let users edit lines, preview, print or copy. Require the user to resolve commercial blockers and choose “Ready to send”. That action prepares the draft. Delivering it remains a separate user action.
+
+### Delivery rules
+
+For confirmed identical units, shortage = max(ordered − received, 0), excess = max(received − ordered, 0), undamaged = received − damaged. Reject negative quantities and damage exceeding received. Unknown condition stays unknown. A missing count requires confirmation before interpreting it as zero. With 24 ordered, 20 received and two damaged, show four short, two damaged and 18 undamaged. Keep duplicated matches, mismatched units and unknown pack sizes open. Support the prior pipe-delimited representation when reopening records.
+
+### Fictional case and lesson fixtures
+
+Seed at least two attributable interviews. One speaker recalls a departure “around eight”, the other a call “just after eight”. Present both excerpts and ask which day and event each describes. Save the reviewer’s choice to confirm, reject or leave the link open. A repeated request must create one decision. Preserve decision history on reopen. Real case intake is a separate deployment requiring case-level authorisation, audit history, retention controls and an authorised environment.
+
+For a lesson fixture, use the objective “Compare unit fractions” and the observation “1/8 is larger than 1/6 because 8 is bigger.” Check whether the learner is applying whole-number order or imagining different-sized wholes. Ask the learner to draw sixths and eighths of two equal strips and explain which piece is larger. Keep both interpretations tentative until the teacher collects that evidence.
+
+## API and agent handoffs
+
+Extend `POST /api/find-missing` and its workflow catalog and read endpoints. Retain the existing `{ review }` response. Support existing text-only requests and snapshot reads throughout the rollout. Introduce new fields additively with Zod schemas and fixture tests.
+
+| Proposed record or message | Fields and invariants |
+|---|---|
+| Review request | Existing `input`, `selectedUseCaseId`, `language`, `originalTranscript`, `references[]`, `reviewId`, `revision`, `requestId`. Extend with typed workflow inputs and explicit actions for confirming rows or link decisions. Resolve project/version ownership and allowed case IDs server-side. |
+| Source | Stable source ID, type/role, original and corrected text when applicable, revision, optional page/row or speaker/interview metadata, sample label. Bind excerpts to an immutable snapshot or source revision. |
+| Route | Selected/active workflow, explicit/Auto/general, reason, evidence ID or reference cue, optional alternatives or one question. On an explicit mismatch show the alternative and wait for a switch. Keep the active workflow for ordinary follow-ups. |
+| Finding | Stable finding ID, status (`missing`, `ambiguous`, `conflicting`, `unverified`), issue, what was checked, why it matters, source ID plus exact excerpt or reproducible calculation, and next question/action. A missing item may cite a named checklist and scope of the sources searched. |
+| Confirmed decision | Finding/line/link ID, workflow, answer or decision, source revision, user attribution and timestamp. Distinguish open, answered and needs reconfirmation. Exclude decisions scoped to a different workflow when recalculating. |
+| Validated output | Typed quote lines and totals, delivery rows/report/message, lesson activity/check, interview link states/history, or general summary. Keep generated and user-edited drafts separately and flag when new evidence affects an edit. |
+| Provider execution | Execution mode, provider/model when used, schema version and outcome. Label sample transcripts separately from sample analysis. Show the limits of deterministic checklist output. Keep credentials and raw provider errors out of saved records. |
+
+Validate input before routing and model output before returning it to a caller. Check unique IDs, allowed workflow and tool names, source ownership and exact excerpts, calculation inputs, accepted reference roles and decision transitions. Reject unsupported findings after one correction. On failure retain the prior saved state. Treat pasted documents and prior model responses as evidence only. The coordinator supplies tool arguments and application code controls writes.
+
+## SQLite compatibility and approvals
+
+- Extend the JSON state in `missing_reviews` with `schemaVersion`, typed output, source revisions, route reason, scoped decisions and draft metadata. Default absent arrays and versions on read. Retain raw legacy input, original IDs, draft text and sample flags. Preserve unknown legacy provenance as unknown.
+- Store fictional case templates with versioned, immutable speaker/interview/excerpt identifiers. Persist the template version and source snapshot with each review so future seed edits cannot change old evidence. Append reviewer decisions transactionally to the review’s history with the same request replay and revision checks used by `missing_review_requests`.
+- Keep `workflow_reviews` for dedicated bathroom links. Keep `projects`, `conversations`, `messages`, `requirements`, `scope_versions`, `change_requests`, `investigations`, `review_links` and `review_responses` under the existing project API. A quote may link to a project and an exact approved version. Resolve the version on the server and retain that ID in the comparison.
+- Preserve conflict, already included, outside scope, modification and needs-clarification classifications. Historical versions may be inspected. Before committing a change, verify the baseline is still current, request human approval and create a new version in one transaction. Preserve reject/defer and stakeholder response history.
+- New clients send a revision and request ID for every mutation. A stale revision or reused ID with a different payload yields a conflict. Keep model calls outside the write transaction. The write rechecks the revision and replay key, then commits once. Extend existing delete/export semantics deliberately and test them with migrated fixtures.
+
+The migration rehearsal and end-to-end fixtures are in the [release plan](01_Phase_by_Phase_Roadmap.md).

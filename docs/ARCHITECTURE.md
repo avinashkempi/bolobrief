@@ -1,4 +1,4 @@
-# BoloBrief — System Architecture
+# Spot the Gap upgrade — system architecture
 
 > **Verification note:** This document reflects the actual codebase, configuration files, and services inspected in the repository. Planned capabilities from [docs/01_Phase_by_Phase_Roadmap.md](./01_Phase_by_Phase_Roadmap.md) and [docs/IMPLEMENTATION_STATUS.md](./IMPLEMENTATION_STATUS.md) are explicitly separated from implemented functionality.
 
@@ -6,15 +6,15 @@
 
 ## 1. System Overview & Architecture Diagram
 
-BoloBrief is a local-first voice and text review workspace. It compares client requests with approved project scope and checks bathroom renovation notes against a checklist and optional quote. Optional Groq adapters and demo speech and client analysis reuse the existing provider boundary.
+BoloBrief is a local-first voice and text review workspace. It compares client requests with approved project scope and checks bathroom renovation notes against a checklist and optional quote. The shared Find the Missing workspace also supports delivery, lesson and general reviews. The Spot the Gap roadmap extends this installed application.
 
 ### High-Level Components
 
 - **Frontend (`client/`):** React 19 + Vite 6 + Tailwind CSS v4 single-page application (SPA) running on port `5173`, proxying `/api` requests to the backend.
-- **Backend (`server/`):** Node.js (`>=22.13.0`, `node:sqlite` built-in) + Express 4 REST API running on port `3001`. Orchestrates SQLite persistence, audio upload handling, LLM prompting (via LangChain), STT/TTS proxying, and demo mode fallbacks.
+- **Backend (`server/`):** Node.js (`>=22.13.0`, `node:sqlite` built-in) + Express 4 REST API running on port `3001`. Orchestrates SQLite persistence, audio upload handling, LLM prompting over HTTPS, STT/TTS proxying, and demo mode fallbacks.
 - **STT Microservice (`services/stt/`):** Python 3.12 + FastAPI + Uvicorn service on port `8001` wrapping `faster-whisper` (default) and `ARTPARK-IISc/SraVaani-1.0`.
 - **TTS Microservice (`services/tts/`):** Python 3.12 + FastAPI + Uvicorn service on port `8002` wrapping Microsoft `edge-tts` (default) and `ARTPARK-IISc/DhVaani-0.5` (with optional voice cloning).
-- **LLM Runtime:** Groq hosted API (`https://api.groq.com/openai/v1`, default model `llama-3.3-70b-versatile`).
+- **LLM Runtime:** Groq Chat Completions and Google AI Studio Gemini generateContent, selected by the backend.
 
 ### Architecture Diagram
 
@@ -29,7 +29,7 @@ flowchart TB
     subgraph Backend["Express Backend (Node.js :3001)"]
         API["Express Routers\n(/api/projects, /api/transcribe,\n/api/tts, /api/settings, /api/health)"]
         Orch["ai-orchestrator.js\n(Demo mode & health cache)"]
-        LLM["llm.js (LangChain)\nChatGroq"]
+        LLM["llm.js\nCredential and provider selection"]
         STTCli["stt-client.js"]
         TTSCli["tts-client.js"]
         Demo["demo.js\n(Deterministic responses)"]
@@ -38,7 +38,7 @@ flowchart TB
     end
 
     subgraph AI["AI Runtimes & Services"]
-            Groq["Groq Cloud API\nllama-3.3-70b-versatile\nwhisper-large-v3-turbo"]
+            Groq["Groq Cloud API\nopenai/gpt-oss-120b\nwhisper-large-v3-turbo"]
         STT["STT FastAPI (:8001)\nfaster-whisper (small, int8)\n/ ARTPARK-IISc/SraVaani-1.0"]
         TTS["TTS FastAPI (:8002)\nedge-tts (default)\n/ ARTPARK-IISc/DhVaani-0.5"]
     end
@@ -56,6 +56,7 @@ flowchart TB
     Orch --> Demo
 
     LLM -->|"Groq hosted API"| Groq
+    LLM -->|"Gemini generateContent"| Gemini["Google AI Studio"]
     STTCli -->|"STT_PROVIDER=local"| STT
     STTCli -->|"STT_PROVIDER=groq"| Groq
     TTSCli -->|"POST /synthesize"| TTS
@@ -76,6 +77,10 @@ The generic review API uses `/api/workflows/:workflowId/reviews` for list and cr
 
 `client/src/hooks/useVoiceIntake.js` shares recording, transcription, error handling and the original transcript callback across new briefs, clarification, change requests and site notes. Users can correct the transcription or enter text directly. The bathroom rules match English phrases and compare excerpts conservatively. Users review differences in wording and confirm the actual agreement.
 
+## Planned Spot the Gap orchestration
+
+Extend the current `findMissing(request)` service as the coordinator. Its registry dispatches to one specialist per review turn. Restrict the router to task metadata and relevant excerpts. Pass workflow-scoped sources and confirmed facts to the specialist, then run deterministic evidence checks, calculations, draft rendering and revision-guarded persistence. The project APIs retain authority over approvals. The proposed contracts, storage changes, case fixture and tool permissions are specified in the [workflow requirements](02_Functional_Requirements_and_Data_Model.md). Agent handoffs, release gates and UI sequence are in the [release plan](01_Phase_by_Phase_Roadmap.md).
+
 ## 2. Frontend Structure, Components, Routing & State Management
 
 **Root:** `client/` (`client/package.json`)  
@@ -95,6 +100,8 @@ All routes are wrapped in `AppShell` (`client/src/components/layout/AppShell.jsx
 | `/projects/:id` | `client/src/pages/ProjectView.jsx` | Multi-turn clarification conversation, extracted requirements list, scope generation trigger |
 | `/projects/:id/scope` | `client/src/pages/ScopeView.jsx` | View/edit draft scope, approve immutable baseline, view version history |
 | `/projects/:id/changes/new` | `client/src/pages/ChangeRequest.jsx` | Submit new client request, view scope-creep analysis, approve/reject change request |
+| `/find-missing/:id?` | `FindMissing.jsx` | Shared workflow intake, follow-up, draft and reopen |
+| `/review/:token` | `ReviewPage.jsx` | Stakeholder review of a linked scope |
 | `/settings` | `client/src/pages/Settings.jsx` | Language preference, TTS provider selection, voice-cloning reference upload, demo mode toggle, service health, data clear |
 
 ### Directory Structure (`client/src/`)
@@ -253,10 +260,10 @@ TTS operates across two layers:
 
 ## 6. Hosted LLM Integration
 
-LLM orchestration is handled by `server/src/services/ai-orchestrator.js` and `server/src/services/llm.js` using LangChain (`@langchain/core`, `@langchain/groq`):
+The server uses Node fetch for Groq Chat Completions and Gemini generateContent. `llm.js` converts the same message list to provider-specific headers, roles, JSON mode and response shape. Each provider has its own model and timeout. The Groq base URL remains configurable. Gemini receives the API key in the request header. Both feed the existing validation and single correction path.
 
-- **Groq Cloud:**
-  - Uses `ChatGroq` with `GROQ_API_KEY`, default model `llama-3.3-70b-versatile` (`GROQ_MODEL`), timeout `60000` ms (`GROQ_TIMEOUT_MS`), and `response_format: { type: 'json_object' }`.
+Use numbered key slots 1–3 in order, followed by the unnumbered key, trimming blanks and deduplicating per provider. Prefer Groq, then Gemini. An HTTP 401 or recognised Gemini invalid/expired-key response disables the credential in memory until restart. HTTP 429 and transient server errors pause that provider and fall through to the other. Honour Retry-After or use a 60-second default. Network errors pause the provider for 15 seconds. Invalid requests return a bounded error. Secrets and upstream response bodies are excluded from error text. Availability reflects eligible configuration. The live smoke tests exercise inference. Cooldowns are per server process. Speech has an independent provider selection and does not fail over to Gemini.
+
 - **Prompt Templates (`server/src/prompts/`):**
   - `extraction.js` (`buildExtractionPrompt`): Extracts `project_name`, `objectives`, `features`, `constraints`, `missing_info`, and one `follow_up_question` in the target language.
   - `clarification.js` (`buildClarificationPrompt`): Multi-turn follow-up generating `question`, `new_requirements`, `topics_covered`, `topics_remaining`, and `ready_for_scope`.
@@ -382,7 +389,7 @@ Defined in `docker-compose.yml`, `client/Dockerfile`, `server/Dockerfile`, `serv
 | `stt` | `python:3.12-slim` | `8001:8001` | `with-models` | Installs `libsndfile1`, `ffmpeg`, `requirements.txt`; 8 GB memory limit; `MODEL_PATH=ARTPARK-IISc/SraVaani-1.0` |
 | `tts` | `python:3.12-slim` | `8002:8002` | `with-models` | Installs `libsndfile1`, `ffmpeg`, `requirements.txt`; 8 GB memory limit; `MODEL_PATH=ARTPARK-IISc/DhVaani-0.5` |
 
-- **Default startup (`docker compose up`)** starts `client` and `backend`. The backend uses Groq for LLM inference and STT/TTS at `host.docker.internal`. Optional STT and TTS containers run under the `with-models` profile. Set `STT_URL=http://stt:8001` and `TTS_URL=http://tts:8002` to use those containers directly.
+- **Default startup (`docker compose up`)** starts `client` and `backend`. The backend uses configured Groq or Gemini credentials for LLM inference and STT/TTS at `host.docker.internal`. Optional STT and TTS containers run under the `with-models` profile. Set `STT_URL=http://stt:8001` and `TTS_URL=http://tts:8002` to use those containers directly.
 - **Native macOS Startup (`start.sh`):** Checks Node.js, seeds SQLite if missing, starts Express (`:3001`) and Vite (`:5173`), and optionally prompts to start `services/stt` and `services/tts` using local Python virtualenvs (`$HOME/Projects/indic-speech/sravaani/.venv` and `dhvaani/.venv`).
 
 ---
@@ -399,8 +406,11 @@ Loaded by `server/src/utils/config.js` (checking `server/.env`, then root `.env`
 | `UPLOAD_DIR` | `./uploads` | Backend | Directory for temp STT & voice-reference uploads |
 | `MAX_UPLOAD_SIZE` | `26214400` | `config.js`, `transcription.js` | Backend STT audio upload limit in bytes. Voice references use `MAX_VOICE_REF_SIZE` or the smaller of the upload limit and 10 MiB. |
 | `GROQ_API_KEY` | `""` | Backend | Groq API key (LLM and optionally STT) |
+| `GROQ_API_KEY_1` … `_3` | empty | Backend | Ordered Groq LLM key slots |
+| `GEMINI_API_KEY_1` … `_3`, `GEMINI_API_KEY` | empty | Backend | Ordered Google AI Studio key slots and unnumbered fallback |
+| `GEMINI_MODEL` / `GEMINI_TIMEOUT_MS` | `gemini-flash-latest` / `60000` | Backend | Gemini model ID and per-attempt timeout |
 | `GROQ_URL` | `https://api.groq.com/openai/v1` | Backend | Groq OpenAI-compatible base URL |
-| `GROQ_MODEL` | `llama-3.3-70b-versatile` | Backend | Groq LLM model |
+| `GROQ_MODEL` | `openai/gpt-oss-120b` | Backend | Groq LLM model |
 | `GROQ_STT_MODEL` | `whisper-large-v3-turbo` | Backend | Groq Whisper model |
 | `GROQ_TIMEOUT_MS` | `60000` | Backend | Groq request timeout |
 | `STT_PROVIDER` | `local` | Backend | `'local'` or `'groq'` (independent of hosted LLM configuration) |
@@ -424,7 +434,7 @@ Loaded by `server/src/utils/config.js` (checking `server/.env`, then root `.env`
 
 - **Three-State Demo Mode (`DEMO_MODE=auto | on | off` + DB `user_preferences.demo_mode`):**
   - When `DEMO_MODE=on` or `user_preferences.demo_mode=1`, `isDemoModeForced()` returns `true` and all STT and LLM endpoints return deterministic responses from `server/src/services/demo.js` (with simulated 2.2s–3.5s delays).
-  - When `DEMO_MODE=auto` (default), `ai-orchestrator.js` caches service health for 15 seconds (`refreshServiceStatus`). If Groq is unavailable (`!status.llm`), LLM routes automatically fall back to `demo.js`; if STT is unreachable (`!status.stt`), transcription routes fall back to `demo.js`.
+  - When `DEMO_MODE=auto` (default), `ai-orchestrator.js` caches service health for 15 seconds (`refreshServiceStatus`). If neither LLM provider is eligible (`!status.llm`), LLM routes automatically fall back to `demo.js`; if STT is unreachable (`!status.stt`), transcription routes fall back to `demo.js`.
 - **TTS Fallback Chain:** Browser `window.speechSynthesis` (exact Indian locale match in `'auto'` mode) -> `POST /api/tts/synthesize` (`edge-tts` -> `DhVaani-0.5`) -> generic browser `speechSynthesis` fallback -> inline `'TTS offline'` UI state.
 - **LLM Error Handling:** `callLLMWithRetry` retries once on malformed JSON or empty responses. If still failing, routes return `502 LLM_ERROR`.
 - **Global Express Error Handler:** Returns structured `{ error: { message, code } }`, hiding internal stack/details when `NODE_ENV !== 'development'`.
@@ -473,21 +483,32 @@ flowchart LR
     LLM --> Report["Feasibility Report\n{ verified_findings[], dependencies[],\nimpacts[], assumptions[], unknowns[] }"]
 ```
 
-## Find the Missing
+## Spot the Gap reviews
 
-`server/src/services/workflows/find-missing.js` exposes `findMissing({ input, selectedUseCaseId?, references?, reviewId?, language? })`. The workspace at `/find-missing` uses the same entry point for first review, reference updates, clarification, workflow switches and draft edits.
+The React workspace uses `/find-missing/:id?` and the existing Express coordinator. The five homepage actions are independent of the eight registered specialist IDs. The `client-brief`, `renovation-quote` and `renovation-scope` adapters remain callable alongside `project-quote`, `supplier-delivery`, `lesson-learning-gap`, `interview-accounts` and `general`.
 
-| Workflow ID | Accepted material | Specialist result |
-|---|---|---|
-| `client-brief` | Brief or new request, optional pasted approved scope | Shared project extraction, clarification or approved-scope comparison, plus open questions and a scope draft or proposed change summary. This workspace does not change project requirements, scope versions or approvals. |
-| `renovation-quote` | Bathroom site notes, optional quote | Existing bathroom checklist and confirmed-details draft. A checklist match needs confirmation. Different excerpts trigger a comparison question. |
-| `renovation-scope` | Site notes, optional quote | Measurement, materials, labour, exclusions and extra-work checks, with a pre-quote scope draft. |
-| `supplier-delivery` | Invoice or order rows and received counts | Confirmed integer arithmetic using one matching item and unit on each side, separately reported damage and a supplier message draft. Pack conversions and ambiguous matches need user confirmation. |
-| `lesson-learning-gap` | Lesson objective and anonymised observations or work samples | Tentative interpretation, reteaching activity and a check for understanding. |
+| Route | Contract |
+|---|---|
+| `GET /api/find-missing/workflows` | Specialist purpose, examples, exclusions, source roles, required inputs by mode, permitted application tools, JSON output schema, follow-up and stop conditions. |
+| `GET /api/find-missing/fictional-case` | Read-only descriptor of the versioned fictional studio case. |
+| `POST /api/find-missing` | Validates intake, selected task and workflow inputs. Returns the existing `{ review }` envelope for initial intake, routing, follow-up, source correction, draft and output editing, and reviewer decisions. |
+| `GET /api/find-missing/reviews` and `GET /api/find-missing/reviews/:id` | List and reopen shared review snapshots. |
+| `GET /api/workflows` and `/api/workflows/renovation-quote/reviews` | Existing legacy catalog and dedicated bathroom store. |
 
-- `GET /api/find-missing/workflows` returns the five task contracts. `POST /api/find-missing` creates or updates a review. `GET /api/find-missing/reviews` lists saved reviews and `GET /api/find-missing/reviews/:id` reopens one.
-- An explicit ID wins. Auto uses task and reference cues, followed by one validated model decision for unresolved requests when a provider is available. An ambiguous route asks one question. Unsupported requests offer an explicit general review with limited assurance. Invalid classification offers manual selection. A saved route stays active across follow-ups until the user switches it.
-- Each reference is `{ id, type, text }`. Each response returns an `outcome` of `review-ready`, `clarification-needed`, or `more-input-needed`. Findings carry a status, what was checked, an action, and a named checklist item or exact excerpts linked to source IDs. Exact excerpt validation checks provenance. It cannot independently verify the interpretation about an excerpt. Supplier arithmetic uses code and includes ordered, received, signed difference, and damaged quantities.
-- Shared review snapshots live in `missing_reviews`. A request can include `originalTranscript`, `demo`, `confirmed` for supplier quantities, or `followUpTo` for a confirmed finding answer. Use `reviewId` and `revision` for guarded writes. A stable UUID `requestId` lets a caller retry the same operation without adding a review or a follow-up. A draft update carries `draft` on its own alongside the write identifiers. Manual drafts persist through follow-ups in the same workflow. The local data wipe also clears shared review snapshots and request keys.
-- The legacy project, stakeholder, and bathroom routes keep their records and entry points. `GET /api/workflows` stays available for the two legacy entry cards. Speech intake reuses the existing transcription endpoint and saves corrected text separately from the raw transcript.
-- Offline routing and the renovation checklist recognise common task phrases, including tested code-mixed examples, and have limited coverage. Client provider samples are labelled. General and lesson offline review offer a checklist or a classroom check. Supplier order rows use `Item | Quantity | Unit` and received rows add `| Damaged quantity`. Simple English dictated counts can become editable suggestions before confirmation. References currently use pasted text.
+The coordinator preserves explicit selection and offers a switch for a clear mismatch. Auto checks intended output and reference roles, asks one question for several matches, and invokes hosted classification when local cues are inconclusive. Unsupported requests can continue in general review. A classification failure offers the manual picker. The fictional case always starts from the built-in source. Each specialist receives the applicable references, corrected account, current workflow answers and question. Hosted reasoning receives the attributed excerpts. Original transcripts stay in review storage.
+
+| Specialist | Typed data and application-owned checks |
+|---|---|
+| Quote | `quote.mode`, optional decimal-string `lines`, partial `fields`, explicit `ready`, and optional `project: { projectId, versionId }`. Price lines keep basis, rate, currency, units or hours, period, assumptions, confirmation and evidence. BigInt arithmetic rounds each nonnegative line half up to its currency minor unit. Sum one-time lines by currency and recurring lines by currency and period. Amounts in JSON are decimal strings in minor units. The server resolves the selected approved version and includes its attributed scope. Project approval remains in the project routes. |
+| Delivery | `delivery.rows` takes nullable integer counts, separate ordered and receiving units, optional confirmed pack multipliers and a base unit. `confirmed` authorises arithmetic. The result separates shortage, excess, damage within received and undamaged counts. Unknown damage keeps undamaged unknown. Existing pipe-delimited order and received references continue to work. The output includes a generated report and message. |
+| Lesson | `objective` and `observations` references yield a tentative, observation-backed interpretation, activity and check. Hosted gap findings must cite an actual observation. The offline fractions fixture supplies a specific distinguishing prompt. |
+| Interview | `interview.caseId: "studio-lockup"` starts the fictional snapshot. `interview.decision` accepts `open`, `confirmed` and `rejected`, with optional actor attribution. The snapshot stores versioned speaker excerpts, reference, interview time and claimed event time separately. History records the previous and new link states, reviewer and timestamp. |
+| General | Account and optional `standard` yield supplied facts, unresolved findings and a next question. Hosted or deterministic findings stay scoped to the provided material. |
+
+Zod checks requests, model output and typed specialist results. Application code verifies unique finding IDs and exact excerpts, adds source revisions, and calculates amounts and counts. Findings record status, checked material, evidence or a checklist, significance and next action. Deterministic calculation records expose the input rows or price lines behind the result.
+
+The upgrade writes schema-version 2 JSON in the existing `missing_reviews` table. It adds source revisions and history, route reasons and history, workflow-scoped decisions, generated output, `edits`, generated draft and retained manual wording. Older snapshots read with additive defaults. `sourceCorrection` preserves original input text and invalidates affected pending confirmations. Switching tasks retains the account, references, decision history and saved wording while recalculating the selected specialist. Edited report, message and lesson fields are stored separately from generated output.
+
+The React client sends `requestId` and, for saved reviews, `revision` on every mutation. Older clients can continue legacy writes. The coordinator coalesces in-flight identical requests in one process, fingerprints persisted request IDs, and checks the SQLite revision inside the transaction. A retry has one database effect. Reused IDs with a different valid payload and stale revisions return 409. A failed model call leaves the last successful revision readable. The data wipe clears project data and both review stores. Quote and delivery text can be copied, and quote preview has a print stylesheet.
+
+Hosted text inference stays server-side. The existing Groq and Gemini credential pools skip blank and duplicate entries, rotate on credential rejection and cool down across shared quota responses. Groq’s default is `openai/gpt-oss-120b`. Execution mode, provider and model are saved with hosted review results. Production request metrics record elapsed time, workflow, provider, outcome or failure class without source text. Speech uses separate provider settings and the existing transcription endpoint. See the [setup guide](../README.md#hosted-inference) and [observed results](IMPLEMENTATION_STATUS.md).

@@ -167,11 +167,11 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const status = await refreshServiceStatus(true);
     const demoActive = isDemoModeForced() || !status.llm;
     const { provider, model } = getActiveProviderInfo();
-    const providerLabel = 'Groq';
+    const providerLabel = provider === 'gemini' ? 'Google AI Studio' : 'Groq';
     const sttInfo = getActiveSttInfo();
     const sttLabel = sttInfo.provider === 'groq' ? `Groq STT (${sttInfo.model})` : 'SraVaani STT';
     console.log(`\n🚀 BoloBrief API running on http://localhost:${config.port}`);
-    console.log(`   ${providerLabel} (${model}): ${status.llm ? '✓ configured' : '✗ API key missing (demo fallback)'}`);
+    console.log(`   ${providerLabel} (${model}): ${status.llm ? '✓ configured' : '✗ no eligible key (demo fallback)'}`);
     console.log(`   ${sttLabel}: ${status.stt ? '✓ connected' : '✗ offline (demo/text fallback)'}`);
     console.log(`   DhVaani TTS:          ${status.tts ? '✓ connected' : '✗ offline (browser fallback)'}`);
     console.log(`   Demo Mode:            ${demoActive ? 'ACTIVE' : 'OFF (Live AI)'}\n`);

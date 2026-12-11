@@ -11,13 +11,14 @@ export function Sidebar({ onOpenCommand }) {
 
   const navItems = [
     { to: '/', label: 'Tasks', icon: LayoutGrid },
+    { to: '/find-missing#saved-reviews', label: 'Recent reviews', icon: FolderOpen },
     { to: '/projects', label: 'Projects', icon: FolderOpen },
     { to: '/settings', label: 'Settings', icon: SlidersHorizontal },
   ]
 
   const isActive = (path) => {
     if (path === '/') return location.pathname === '/' || location.pathname.startsWith('/workflows/') || location.pathname === '/projects/new'
-    return location.pathname.startsWith(path) && location.pathname !== '/projects/new'
+    return location.pathname.startsWith(path.split('#')[0]) && location.pathname !== '/projects/new'
   }
 
   const telemetry = [
@@ -33,7 +34,7 @@ export function Sidebar({ onOpenCommand }) {
         <Link to="/" className="group block" onClick={() => setMobileOpen(false)}>
           <div className="flex items-center gap-2">
             <span className="inline-block w-2.5 h-2.5 bg-ink-primary rounded-xs" />
-            <span className="font-editorial text-2xl text-ink-primary leading-none">BoloBrief</span>
+            <span className="font-editorial text-2xl text-ink-primary leading-none">Spot the Gap</span>
           </div>
         </Link>
         <button

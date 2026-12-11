@@ -1,13 +1,10 @@
-# BoloBrief phase execution guide
+# Spot the Gap phase execution guide
 
-This handoff works in Antigravity, Codex, and other IDEs. Start with the [repository guide](../AGENTS.md), [implementation status](IMPLEMENTATION_STATUS.md), and [release plan](01_Phase_by_Phase_Roadmap.md).
+Use the [repository guide](../AGENTS.md), [status](IMPLEMENTATION_STATUS.md), [release plan](01_Phase_by_Phase_Roadmap.md), [workflow contracts](02_Functional_Requirements_and_Data_Model.md), [architecture](ARCHITECTURE.md) and [decision log](DECISIONS.md). Antigravity also loads [GEMINI.md](../GEMINI.md) and the shared rules.
 
-The app starts with two tasks. Client brief review uses project requirements, clarification, approved scope and change history. Bathroom quote review uses corrected site notes, an optional quote and a bathroom checklist to produce an editable draft from confirmed details.
-
-1. Inspect the repository guidance, working tree, status, architecture, and current code for the phase.
-2. Run relevant baseline tests and note the actual service modes. Use an isolated database for test runs that create or delete records.
-3. Implement the current phase. Keep project APIs, scope approvals, and version history compatible.
-4. Run API acceptance checks before changing user-facing task routes. Verify the completed flow in the app, including persistence on reopen, text fallback and demo labelling.
-5. Update implementation status with verified results, limitations and the next outstanding task. Document durable architecture decisions in the decision log.
-
-Antigravity uses [GEMINI.md](../GEMINI.md) and the always-on [.agent/rules](../.agent/rules/). Other IDEs can start directly from [AGENTS.md](../AGENTS.md); the app runtime and test commands are the same.
+1. Take the earliest unfinished exit check in the active roadmap. Identify the existing route, handler, schema, UI caller and fixture it affects. Preserve local edits.
+2. Use a disposable SQLite database. Reopen a legacy record and capture the current response through Express before changing it. Record the provider mode.
+3. Implement the smallest complete phase through its public entry point. Preserve original sources, project/version IDs, stakeholder links, draft edits and demo labels. Use the existing provider boundary for model calls.
+4. Exercise the relevant acceptance scenarios through Express, including follow-up, switch, stale revision, retry and reopen. Complete the workflow architecture gates before applying the visual redesign.
+5. During the UI phase, use shared theme tokens and components first. Walk all five tasks on desktop and mobile, including voice failure and keyboard-only entry.
+6. Run the server and client tests and client build. Record the commands, observed results, changed areas, limitations and next incomplete check in implementation status. Keep live, mocked and demo evidence distinguishable.

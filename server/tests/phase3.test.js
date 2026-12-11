@@ -59,7 +59,8 @@ after(async () => {
 
 describe('Phase 3 — Voice & Model Reliability', () => {
   it('keeps STT_PROVIDER independent from the hosted LLM provider', () => {
-    assert.equal(config.llm.provider, 'groq');
+    assert.deepEqual(config.groq.keys, []);
+    assert.deepEqual(config.gemini.keys, []);
     assert.equal(config.stt.provider, 'local');
   });
 

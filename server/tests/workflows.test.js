@@ -10,7 +10,6 @@ process.env.DB_PATH = join(testDirectory, 'test.db');
 process.env.UPLOAD_DIR = join(testDirectory, 'uploads');
 process.env.DEMO_MODE = 'off';
 process.env.GROQ_API_KEY = 'test-key';
-process.env.GROQ_API_KEY = '';
 const { createApp } = await import('../src/index.js');
 const { default: config } = await import('../src/utils/config.js');
 const { closeDatabase, getDb } = await import('../src/db/schema.js');
@@ -96,23 +95,18 @@ test('provider-backed brief review persists grounded findings and retries failed
   let respondWithFindings = false;
   const model = createServer((req, res) => {
     res.setHeader('Content-Type', 'application/json');
-    if (req.url === '/api/tags') {
-      res.end(JSON.stringify({ models: [{ name: config.groq.model }] }));
-      return;
-    }
+    assert.equal(req.url, '/chat/completions');
     req.resume();
     req.once('end', () => res.end(JSON.stringify({
       model: config.groq.model,
-      created_at: new Date().toISOString(),
-      message: { role: 'assistant', content: respondWithFindings ? JSON.stringify({
+      choices: [{ message: { role: 'assistant', content: respondWithFindings ? JSON.stringify({
         project_name: 'Clinic portal',
         follow_up_question: 'Who signs off the booking rules?',
         review_checks: [
           { item: 'responsibilities', question: 'Who signs off the booking rules?', source_quote: 'Reception will take bookings' },
           { item: 'dependencies', question: 'Which calendar must it integrate with?', source_quote: 'Google Calendar already chosen' },
         ],
-      }) : 'Malformed response' },
-      done: true,
+      }) : 'Malformed response' } }],
     })));
   });
   const app = createApp();

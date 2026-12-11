@@ -1,15 +1,16 @@
 import { callLLMWithRetry, shouldUseDemoForLLM } from '../ai-orchestrator.js';
 import { modelReviewSchema, validateFindings } from './review-contract.js';
 
-export async function reasonAboutReview(context, instructions, checks) {
-  if (await shouldUseDemoForLLM()) return null;
-  const { sources, language, previous } = context;
+export async function reasonAboutReview(context, instructions, checks, { skip = false, evidenceFrom } = {}) {
+  if (skip || await shouldUseDemoForLLM()) return null;
+  const { sources, language, previous, answers, activeQuestion, workflowId } = context;
+  const excerpts = sources.map(({ sourceId, kind, text }) => ({ sourceId, kind, text }));
   const responseLanguage = language === 'auto' ? 'the language of the supplied material' : language;
   const openQuestions = previous?.findings?.map(({ id, item, nextAction }) => ({ id, item, nextAction }));
   const contract = {
     findings: [{
       id: 'unique short id', status: 'missing | ambiguous | conflicting | unverified',
-      item: 'short title', checked: 'what the material supports', nextAction: 'one concrete next action',
+      item: 'short title', checked: 'what the material supports', whyItMatters: 'specific consequence for this task', nextAction: 'one concrete next action',
       evidence: [{ sourceId: 'exact sourceId', quote: 'exact excerpt copied from that source' }],
       checklist: 'one named checklist item, required when evidence is empty',
     }],
@@ -19,9 +20,10 @@ export async function reasonAboutReview(context, instructions, checks) {
   const schema = modelReviewSchema.superRefine(({ findings }, ctx) => {
     try {
       validateFindings(findings, sources);
+      if (evidenceFrom && findings.some(({ evidence }) => !evidence.some(({ sourceId }) => evidenceFrom.includes(sourceId)))) throw new Error();
       if (findings.some(({ checklist }) => checklist && !checks.includes(checklist))) throw new Error();
     } catch {
-      ctx.addIssue({ code: 'custom', message: 'Use unique IDs, exact source excerpts and named checklist items.' });
+      ctx.addIssue({ code: 'custom', message: 'Use unique IDs, exact excerpts from the required sources and named checklist items.' });
     }
   });
   const result = await callLLMWithRetry([
@@ -30,10 +32,10 @@ export async function reasonAboutReview(context, instructions, checks) {
       'Describe gaps only in the material supplied. Qualify interpretations and never invent numbers, dates or commitments.',
       `Write in ${responseLanguage}. Allowed checklist items: ${checks.join(', ')}.`, `Return JSON: ${JSON.stringify(contract)}`,
     ].join('\n') },
-    { role: 'user', content: JSON.stringify({ sources, openQuestions }) },
+    { role: 'user', content: JSON.stringify({ workflowId, sources: excerpts, openQuestions, answers, activeQuestion }) },
   ], { zodSchema: schema });
   if (!result.success) {
     throw Object.assign(new Error('The review could not validate the analysis. Retry the review.'), { status: 502, code: 'LLM_ERROR' });
   }
-  return result.parsed;
+  return { ...result.parsed, execution: { mode: 'hosted', provider: result.provider, model: result.model } };
 }

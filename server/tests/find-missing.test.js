@@ -158,7 +158,7 @@ test('model router and specialists validate output and leave a saved review avai
   let mode = 'route-failure';
   const model = createServer((req, res) => {
     res.setHeader('Content-Type', 'application/json');
-    if (req.url === '/api/tags') return res.end(JSON.stringify({ models: [{ name: config.groq.model }] }));
+    assert.equal(req.url, '/chat/completions');
     req.resume();
     req.once('end', () => {
       const content = {
@@ -171,7 +171,7 @@ test('model router and specialists validate output and leave a saved review avai
         'lesson-good': JSON.stringify({ findings: [], activity: 'Compare two new examples.', followUpQuestion: 'Which is greater and why?' }),
         'lesson-bad': JSON.stringify({ findings: [{ id: 'fake', status: 'unverified', item: 'Misconception', checked: 'Observation', nextAction: 'Check again', evidence: [{ sourceId: 'reference:observations', quote: 'Invented quote' }] }] }),
       }[mode];
-      res.end(JSON.stringify({ model: config.groq.model, message: { role: 'assistant', content }, done: true }));
+      res.end(JSON.stringify({ model: config.groq.model, choices: [{ message: { role: 'assistant', content } }] }));
     });
   }).listen(0, '127.0.0.1');
   await new Promise((resolve) => model.once('listening', resolve));
@@ -185,7 +185,7 @@ test('model router and specialists validate output and leave a saved review avai
   config.groq.url = `http://127.0.0.1:${model.address().port}`;
   await refreshServiceStatus(true);
   const decision = await post({ input: 'Please check this before Tuesday.' });
-  assert.equal(decision.options.length, 5);
+  assert.ok(decision.options.includes('project-quote'));
 
   mode = 'brief-good';
   const completedBrief = await post({ input: 'Client brief: Reception takes bookings.' });

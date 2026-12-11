@@ -15,21 +15,32 @@ if (existsSync(serverEnvPath)) {
   dotenv.config();
 }
 
+function readKeys(prefix) {
+  const names = [1, 2, 3].map(slot => `${prefix}_${slot}`);
+  const values = [...names, prefix].map(name => process.env[name]?.trim()).filter(Boolean);
+  return [...new Set(values)];
+}
+
+const groqKeys = readKeys('GROQ_API_KEY');
+
 const config = {
   port: parseInt(process.env.PORT, 10) || 3001,
 
-  // Hosted LLM provider
-  llm: {
-    provider: 'groq',
-  },
-
   // Groq LLM & STT
   groq: {
-    apiKey: process.env.GROQ_API_KEY || '',
+    keys: groqKeys,
+    apiKey: process.env.GROQ_API_KEY?.trim() || groqKeys[0] || '',
     url: process.env.GROQ_URL || 'https://api.groq.com/openai/v1',
-    model: process.env.GROQ_MODEL || 'llama-3.3-70b-versatile',
+    model: process.env.GROQ_MODEL || 'openai/gpt-oss-120b',
     sttModel: process.env.GROQ_STT_MODEL || 'whisper-large-v3-turbo',
     timeoutMs: parseInt(process.env.GROQ_TIMEOUT_MS, 10) || 60_000,
+  },
+
+  gemini: {
+    keys: readKeys('GEMINI_API_KEY'),
+    url: 'https://generativelanguage.googleapis.com/v1beta',
+    model: process.env.GEMINI_MODEL || 'gemini-flash-latest',
+    timeoutMs: parseInt(process.env.GEMINI_TIMEOUT_MS, 10) || 60_000,
   },
 
   // Speech-to-Text ('local' SraVaani/faster-whisper | 'groq' Whisper) — independent of LLM provider

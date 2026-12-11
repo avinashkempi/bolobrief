@@ -1,6 +1,6 @@
 #!/bin/bash
-# BoloBrief — Local Development Startup Script (macOS)
-# Starts the backend and frontend. Hosted LLM inference uses the configured Groq API key.
+# Spot the Gap — Local Development Startup Script (macOS)
+# Starts the backend and frontend. Hosted LLM inference uses the configured Groq or Gemini keys.
 # Pass --local to optionally initialize local STT/TTS services.
 
 set -e
@@ -24,7 +24,7 @@ NC='\033[0m' # No Color
 
 echo -e "${BLUE}"
 echo "╔══════════════════════════════════════╗"
-echo "║          BoloBrief Startup           ║"
+echo "║          Spot the Gap Startup           ║"
 echo "║   Voice-First AI Business Partner    ║"
 echo "╚══════════════════════════════════════╝"
 echo -e "${NC}"
@@ -40,7 +40,7 @@ fi
 echo -e "${GREEN}✓ Node.js $(node --version)${NC}"
 
 if [ "$USE_LOCAL" = true ]; then
-    echo -e "${BLUE}Hosted LLM inference is provided through Groq.${NC}"
+    echo -e "${BLUE}Hosted LLM inference is provided through Groq or Google AI Studio.${NC}"
 fi
 
 # Install backend dependencies
@@ -135,7 +135,7 @@ fi
 
 echo ""
 echo -e "${GREEN}╔══════════════════════════════════════╗"
-echo "║         BoloBrief is running!        ║"
+echo "║         Spot the Gap is running!        ║"
 echo "╠══════════════════════════════════════╣"
 echo "║  Frontend: http://localhost:5173     ║"
 echo "║  Backend:  http://localhost:3001     ║"

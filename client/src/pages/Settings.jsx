@@ -84,7 +84,7 @@ export default function Settings() {
 
         <div className="grid grid-cols-1 sm:grid-cols-3 border border-subtle rounded-sm divide-y sm:divide-y-0 sm:divide-x divide-subtle text-xs">
           <StatusItem
-            name={`LLM (${serviceDetails?.llm?.model || 'Groq'})`}
+            name={`LLM (${serviceDetails?.llm?.model || 'hosted'})`}
             ok={serviceStatus.llm}
             mode={serviceDetails?.llm?.mode}
           />

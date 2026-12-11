@@ -119,7 +119,7 @@ export default function ChangeRequest() {
           New Client Request
         </h1>
         <p className="text-sm text-ink-muted mt-1">
-          Speak or paste the client&apos;s new ask. BoloBrief will compare it against your locked v{approvedScope?.version || 1} baseline.
+          Speak or paste the client&apos;s new ask. Spot the Gap will compare it against your locked v{approvedScope?.version || 1} baseline.
         </p>
       </div>
 

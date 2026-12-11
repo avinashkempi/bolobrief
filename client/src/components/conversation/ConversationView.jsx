@@ -74,7 +74,7 @@ export function ConversationView({
                     isUser ? 'text-ink-muted' : 'text-accent-ink'
                   }`}
                 >
-                  {isUser ? 'Client brief / reply' : 'BoloBrief'}{Boolean(msg.demo) && ' · Demo'}
+                  {isUser ? 'Client brief / reply' : 'Spot the Gap'}{Boolean(msg.demo) && ' · Demo'}
                 </span>
                 {!isUser && (
                   <AudioPlayer text={msg.content} language={msg.language || language} />

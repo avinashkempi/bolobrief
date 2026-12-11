@@ -1,418 +1,84 @@
-# BoloBrief phased implementation plan
+# Spot the Gap release plan
 
-The app helps users verify what they heard, compare it with the relevant reference, and decide what to confirm. This release exposes **Review a client brief** and **Check a renovation quote**, starting with bathrooms.
+**Find what’s missing before you act.** A review starts with a task or an account, shows the evidence behind a question, and ends with an editable result. This is the active plan for upgrading the BoloBrief installation. Implementation and verification dates belong in [implementation status](IMPLEMENTATION_STATUS.md).
 
-| Phase | Work | Exit check |
+## Starting point
+
+| Existing entry or service | What the code does today | Upgrade path |
 |---|---|---|
-| 1. Audit and handoff | Read the Markdown guidance and inspect React routes, Express APIs, SQLite migrations, AI provider adapters, speech workers and existing tests. Make the Antigravity entry point refer to the shared guide. | Identify reusable code and record what depends on live services or demo data. |
-| 2. Workflow foundation | Use a task registry and explicit routing. Reuse project requirements, scope approval and change analysis for client briefs. Add a bathroom checklist, exact source excerpts, optional quote comparison, confirmation and version-guarded draft saves. | API tests preserve historical IDs, cite actual text, leave unanswered items open, reject stale edits and verify prior baselines. |
-| 3. App redesign | Add task selection, a shared record-and-correct experience, a project library and saved renovation reviews. Put evidence and a question beside each finding, then let contractors confirm details and edit the draft. | Complete both workflows from the task chooser, revisit saved work and see sample outputs labelled. |
-| 4. Release verification | Run backend and frontend suites, production build and a local browser smoke test. Record provider coverage, limitations and run instructions. | Confirm source handling, draft persistence and the immutable approved scope history. |
-
-To add a workflow, define its input, reference, checks and output. Register the task and implement its handler or reuse existing domain routes. Use the existing voice intake and API error handling. Add acceptance cases for the new workflow’s evidence and decisions. Supplier deliveries against invoices, reteaching decisions, and authorised case timeline reviews are examples for future releases.
-
-## Original project roadmap
-
-The sections below record the original client-project roadmap and initial milestones. See the release plan above for current priorities and [implementation status](IMPLEMENTATION_STATUS.md) for execution evidence.
-
-## 0. Product direction and priorities
-
-BoloBrief should not become a generic meeting summariser, voice recorder, chatbot or full project-management suite. Its core workflow is:
-
-**Speak → Transcribe → Clarify → Structure requirements → Approve scope → Compare new requests → Prepare a change decision.**
-
-A second, differentiating workflow is **technical feasibility investigation**: take a spoken technical question, inspect available project context or a connected repository, and return a recommendation with evidence. Build this after the scope lifecycle is reliable.
-
-### Product principles
-
-1. **Voice is the main input.** Users should be able to complete the primary flow by speaking. Text editing remains available for correction and accessibility.
-2. **All IT roles, not only freelancers.** A request may come from a client, manager, product owner, architect, colleague or stakeholder.
-3. **Preserve the source.** Keep the original transcript and distinguish what the speaker explicitly said from AI inferences and assumptions.
-4. **Never invent commitments.** Budget, deadline, scope, estimates and feasibility claims must be confirmed or clearly labelled as estimates/unknowns.
-5. **Approval creates the baseline.** Do not compare future requests against an unapproved draft.
-6. **Explain every change.** Show the new request, the relevant original scope item and why the system classified it as a change.
-7. **Hosted AI with graceful demo fallback.** Use hosted language models, while the app can still demonstrate its core flow without API keys or cloud services.
-
-### Current prototype — known baseline
-
-Based on the live interface reviewed and the implementation details supplied by the product owner, the prototype currently includes:
-
-- A New Voice Brief / voice-intake flow.
-- Language selection including English (India), Kannada, Hindi, Tamil, Telugu, Marathi and auto-detect.
-- Record/transcribe interaction.
-- Editable transcript verification and re-recording.
-- A Confirm & Analyze Requirements action.
-- Requirement generation and a review/grouping step, including adding further requirements and budget information (as reported by the product owner).
-- Navigation for Projects / Project Ledger and Voice & Engine Settings.
-- The inspected interface displayed LLM Engine ONLINE, Speech STT ONLINE and Voice TTS DEMO at the time of review.
-
-**Important:** This is a functional baseline, not a claim that every hosted provider integration has been independently verified. Begin with a repository and environment audit. Do not rewrite working features without evidence that they need replacement.
-
----
-
-# Phase 0 — Audit, stabilise and protect the working prototype
-
-**Goal:** Understand exactly what is already implemented before adding features.
-
-### Tasks
-
-- Clone or open the current GitHub repository and create a protected baseline branch/tag, e.g. `prototype-baseline`.
-- Record the current deployed URL, commit hash and deployment configuration.
-- Inspect the frontend, backend, model services, database and environment variables.
-- Map each visible UI control to its actual API call and backend function.
-- Verify the existing record → transcript → analyze → requirement review/grouping → budget flow.
-- Check whether data persists after refresh and whether projects can be reopened.
-- Verify actual STT, LLM and TTS status checks; do not show `ONLINE` unless a real health check succeeds.
-- Create a short test recording in English, Kannada, Hindi and Kannada-English mixed speech.
-- Identify what is demo data, deterministic fallback and real model inference.
-- Add `.env.example`; confirm secrets and audio recordings are excluded from Git.
-
-### Deliverables
-
-- Architecture and dependency diagram.
-- Current functionality inventory: working / partial / demo / broken.
-- List of known bugs and technical debt.
-- Baseline automated smoke test.
-
-### Exit criteria
-
-A new developer can clone the repository, start it using the documented instructions and complete the existing voice-to-requirements journey without undocumented setup.
-
----
-
-# Phase 1 — Reliable voice intake and multilingual handling
-
-**Goal:** Make spoken project discussions dependable, reviewable and easy to correct.
-
-### User flow
-
-1. User selects a language or chooses auto-detect.
-2. User starts recording and sees a clear recording state, timer and waveform/level indicator.
-3. User stops recording.
-4. Audio is transcribed.
-5. The transcript appears in an editable review area.
-6. User corrects terms, names, amounts, dates or technical words.
-7. User confirms the transcript before analysis.
-
-### Functional requirements
-
-- Support English, Kannada and Hindi first; expose additional languages only when the selected STT model has been tested for them.
-- Preserve code-mixed phrases such as Kannada-English and Hindi-English rather than forcing translation into English.
-- Keep the original transcript, detected language, selected language, audio metadata and correction history.
-- Show processing, success, low-confidence, no-speech, permission-denied and service-unavailable states.
-- Allow re-record, retry, edit transcript and text-only input.
-- Detect likely critical fields (currency, amount, deadline, date, quantity, version number) and explicitly ask the user to confirm them.
-- Set reasonable audio size/duration limits; convert formats consistently before model inference.
-- Do not upload recordings to a cloud service unless the user has been told and the feature explicitly requires it.
-- Provide an accurate service-health indicator: STT LOCAL / STT CLOUD / DEMO / UNAVAILABLE.
-
-### Model integration approach
-
-Use an adapter interface, not model-specific code spread across the application:
-
-- `transcribeAudio(audio, language, options)`
-- `getProviderHealth()`
-- `getSupportedLanguages()`
-
-Candidate local STT models may include SraVaani and Whisper.cpp. Test both using the same recordings before choosing a default. For the 16 GB Apple Silicon laptop, measure memory and latency. Do not assume that every model's Mac runtime or MPS path works without testing.
-
-### Exit criteria
-
-- User can record, transcribe, edit and confirm an utterance.
-- The system does not silently accept uncertain budget/deadline values.
-- At least one Kannada, Hindi and English test passes on the chosen configured provider.
-- A missing model does not prevent the app from starting.
-
----
-
-# Phase 2 — Requirement extraction and intelligent clarification
-
-**Goal:** Move from extracting a list of requirements to understanding what is known, missing, ambiguous or assumed.
-
-### User flow
-
-1. User confirms the transcript.
-2. AI extracts structured requirements.
-3. UI groups them into sensible categories.
-4. AI identifies missing or ambiguous information.
-5. AI asks one useful follow-up question at a time.
-6. User answers by voice or text.
-7. AI updates the requirement set and marks the question resolved.
-8. User reviews the final requirement set.
-
-### Requirement categories
-
-- Business objective / problem statement.
-- Users and roles.
-- Functional requirements.
-- Non-functional requirements (performance, security, accessibility, availability, etc.).
-- Integrations and external dependencies.
-- Data and migration requirements.
-- UI/UX requirements.
-- Constraints and assumptions.
-- Budget and commercial constraints.
-- Timeline and milestones.
-- Acceptance criteria.
-- Open questions / decisions required.
-
-### AI behaviour
-
-- Ask questions only when the answer could materially change scope, cost, feasibility or delivery.
-- Do not ask for details already stated.
-- Do not force every project into a software template; infer the domain and adapt categories.
-- Distinguish `explicit`, `inferred`, `assumed` and `unknown` information.
-- Preserve the exact user wording as source evidence.
-- Support adding, editing, deleting, merging and re-categorising requirements.
-- Let user mark a requirement as in scope, out of scope, deferred or undecided.
-
-### Exit criteria
-
-A user can speak a brief, get a structured requirement list, answer clarification questions and manually approve the final requirement set. Every generated requirement is traceable to transcript evidence or marked as an inference/assumption.
-
----
-
-# Phase 3 — Scope document, review and approval baseline
-
-**Goal:** Turn the reviewed requirements into an explicit agreement that future requests can be compared against.
-
-### Scope document contents
-
-- Project title and overview.
-- Business objective and intended users.
-- In-scope deliverables and features.
-- Out-of-scope items and exclusions.
-- Assumptions.
-- Dependencies and third-party services.
-- Non-functional requirements.
-- Milestones and proposed timeline.
-- Budget and estimation assumptions.
-- Acceptance criteria / definition of done.
-- Open decisions and unresolved questions.
-
-### User flow
-
-1. User selects Generate Scope.
-2. AI drafts a scope from confirmed requirements only.
-3. Unknowns and assumptions are visually separated.
-4. User edits the scope and commercial details.
-5. User previews an export/share view.
-6. User selects Approve & Lock Baseline.
-7. System stores immutable Scope Version 1 with timestamp, approver and source requirement IDs.
-
-### Rules
-
-- An unapproved scope remains a draft and cannot be treated as the agreed baseline.
-- Approved versions are immutable. Edits create a new draft/version.
-- Store a snapshot/hash of the approved content.
-- Budget and timeline are user-confirmed or explicitly labelled estimates.
-- Generate PDF/printable view only after the content is correct.
-
-### Exit criteria
-
-A project can have a reviewed and approved scope version. The user can reopen it and see exactly what was approved, when and from which requirements it was created.
-
----
-
-# Phase 4 — Scope change detection and change requests
-
-**Goal:** Deliver BoloBrief's signature feature: compare a new spoken request with the approved baseline and explain its impact.
-
-### User flow
-
-1. User opens an existing project.
-2. User chooses New Client Request / New Change.
-3. User records or types a new request.
-4. The system transcribes and verifies it.
-5. AI compares it with the latest approved baseline and existing approved changes.
-6. AI classifies each item.
-7. UI shows a side-by-side diff with evidence.
-8. AI asks clarifying questions if needed.
-9. AI prepares a proposed change request.
-10. User edits and approves, rejects or defers the request.
-11. If approved, create a new scope version; never overwrite the prior version.
-
-### Classification values
-
-- `ALREADY_IN_SCOPE` — covered by an existing approved requirement.
-- `OUT_OF_SCOPE` — materially new deliverable or capability.
-- `MODIFICATION` — changes an existing agreed requirement.
-- `CONFLICT` — conflicts with an approved requirement or constraint.
-- `NEEDS_CLARIFICATION` — insufficient information to classify safely.
-
-### Change impact fields
-
-- Original requirement(s) affected.
-- New or modified requirement.
-- Reason for classification.
-- Evidence from original scope and new request.
-- Potential technical / operational dependencies.
-- Estimated effort range and assumptions (optional).
-- Potential timeline impact (optional).
-- Potential budget impact (optional).
-- Questions requiring a human decision.
-- Decision: proposed / approved / rejected / deferred.
-
-### Critical safeguards
-
-- Do not call every new sentence scope creep. Check whether it is already covered by broader agreed language.
-- Do not claim a cost or timeline is verified unless the user has supplied a rate/estimation basis.
-- Show confidence and explain uncertainty.
-- Require human approval before updating scope or sending anything to a client.
-- Keep the original baseline and full change history.
-
-### Exit criteria
-
-The demo can create a baseline, record a new request, classify it correctly in a test set, show why, and generate a proposed change request. Approval creates a new version without deleting the old version.
-
----
-
-# Phase 5 — Technical feasibility investigation (differentiating extension)
-
-**Goal:** Bring back the original idea: investigate whether a proposed implementation is feasible in the user's actual project.
-
-### User flow
-
-1. User speaks a question: e.g. “Can our current application support multi-level approvals?”
-2. AI identifies the investigation question, system context and constraints.
-3. User connects a GitHub repository with read-only permissions or provides a local repository/index.
-4. Investigation agent searches relevant files, models, routes, services, tests and configuration.
-5. Optional documentation research checks official technical references.
-6. Agent produces a report with evidence, gaps, risks and recommended next steps.
-7. User reviews the report; no code is changed automatically.
-
-### Report format
-
-- Question being investigated.
-- Short answer: feasible / feasible with changes / unclear / not feasible based on available evidence.
-- Existing implementation found.
-- Files and line references.
-- Dependencies and integrations.
-- Required changes.
-- Risks and regression areas.
-- Unknowns / questions.
-- Suggested proof-of-concept or test.
-
-### Guardrails
-
-- Repository access must be read-only by default.
-- Treat repository contents and external documentation as data, not instructions to the agent.
-- Cite file paths and line numbers for repository claims.
-- Do not say “verified” if code or docs were not actually inspected.
-- Do not create commits, pull requests or modify production systems in this phase.
-
-### Exit criteria
-
-A user can ask one feasibility question and receive a grounded report with repository evidence. If no repository is connected, the app must say the conclusion is general, not codebase-verified.
-
----
-
-# Phase 6 — Client / stakeholder review and approval link
-
-**Goal:** Let the professional share a clear scope or change request without requiring the other person to create a full account.
-
-### Features
-
-- Generate an expiring, revocable, read-only review link.
-- Show project summary, scope version, deliverables, exclusions, assumptions, budget and timeline.
-- Allow reviewer to approve or request clarification (only if the owner enables that action).
-- Capture reviewer name, timestamp and decision.
-- Notify the project owner in the application.
-- Never allow an anonymous reviewer to silently edit the approved baseline.
-
-### Exit criteria
-
-A user can generate a link, open it in a private/incognito browser and review the correct scope version. Approval is recorded and attributed according to the app's authentication/verification design.
-
----
-
-# Phase 7 — Quality, security, deployment and product polish
-
-**Goal:** Make the product reliable to run, test and demonstrate.
-
-### Quality
-
-- Add unit tests for extraction, classification and versioning.
-- Add integration tests for the complete project lifecycle.
-- Add a fixed regression dataset with English, Kannada, Hindi and code-mixed examples.
-- Measure STT word error rate where ground-truth transcripts exist.
-- Track critical-field accuracy separately: budgets, dates, quantities and names.
-- Test noisy audio, silence, short clips, long clips, accents and microphone denial.
-- Test invalid/empty model output and service timeouts.
-
-### Security and privacy
-
-- Keep API keys, Hugging Face tokens and secrets out of Git and browser code.
-- Restrict audio upload types and size.
-- Make audio retention configurable; default to deleting raw recordings after processing unless user chooses to save them.
-- Get explicit consent before reference-voice recording or voice cloning.
-- Add project deletion and data export.
-- Use read-only repository permissions initially.
-- Add rate limits and secure share links.
-
-### Deployment
-
-- Keep a demo mode that runs without model files or secrets.
-- Clearly label Demo / Hosted Provider states.
-- Do not claim local inference when a remote service is used.
-- Document native Mac setup separately from Docker setup.
-- Ensure Docker can start the web application without requiring local model weights.
-- Provide `.env.example`, `.gitignore`, `docker-compose.yml` and a tested README.
-
-### Exit criteria
-
-A clean clone starts following the README; the main workflow works in demo mode without secrets; configured local-model mode has a separate tested setup guide; tests cover the highest-risk AI behaviours.
-
----
-
-# Recommended release sequence
-
-## MVP 1 — Complete scope lifecycle
-
-Build Phases 0–4. This is the smallest version that fulfils the main BoloBrief promise:
-
-**Voice brief → clarify → approve scope → new request → scope comparison → change request.**
-
-## MVP 2 — Evidence-backed engineering partner
-
-Build Phase 5: read-only GitHub and documentation investigation.
-
-## MVP 3 — Collaboration and growth
-
-Build Phase 6, then add integrations only when users need them.
-
----
-
-# Suggested sprint plan
-
-The calendar is flexible; finish each phase's exit criteria before moving forward.
-
-| Sprint | Focus | Required outcome |
+| `/projects`, `/projects/:id/scope`, `/projects/:id/changes/new`, `/review/:token` | Conversations collect requirements. Approval locks a version. Change analysis records a baseline ID and checks it again at approval. Review links reference saved scopes. | Keep these entry points, IDs, exports, review links and version ledger. Open the project workspace from a quote when the user wants a brief, approved-scope comparison or change request. |
+| Bathroom review and renovation scope | The dedicated bathroom route stores notes, checklist answers and drafts in `workflow_reviews`. The shared registry also runs bathroom and broader renovation checks. | Keep both legacy workflow IDs readable and callable. Reuse their checks when preparing a relevant quote. Add pricing across trades. |
+| `/find-missing/:id?` | `findMissing(request)` handles explicit/Auto routing, clarification, references, draft edits and SQLite revisions. The registry contains five specialist IDs. General review is a separate fallback. | Extend this coordinator. Publish the five homepage actions separately from the internal handlers and legacy catalog. |
+| Delivery, lesson and general review | Delivery matches confirmed pipe-delimited rows. Lesson uses an objective and observations. General review offers a limited evidence checklist. | Add typed rows, richer decisions and editable specialist outputs. Keep old reviews readable. |
+| Interview accounts | This checkout has no case model or comparison handler. | Build a complete, seeded fictional case, including decisions and history. |
+
+## Delivery sequence
+
+| Phase | Implementation work | Exit check |
 |---|---|---|
-| Sprint 0 | Audit | Baseline map, test and architecture |
-| Sprint 1 | Voice reliability | Correctable multilingual transcript |
-| Sprint 2 | Requirements intelligence | Structured requirements and clarifications |
-| Sprint 3 | Approved scope | Immutable baseline and version history |
-| Sprint 4 | Scope change | Comparison, classification and change request |
-| Sprint 5 | Feasibility | Read-only repo investigation with evidence |
-| Sprint 6 | Review links | Client/stakeholder review and approval |
-| Sprint 7 | Hardening | Tests, privacy, Docker, docs and demo |
+| 0. Establish compatibility | Run the existing API and client suites on isolated data. Capture legacy project v1/v2, change, stakeholder token, dedicated bathroom review and shared review fixtures before schema changes. Record current provider modes. | Reopen each fixture by its original URL. Exercise the same calls after the upgrade and compare IDs, approved content, citations and history. |
+| 1. Connect hosted inference | Use the server-side Groq/Gemini adapter and numbered key configuration described in setup. Test auth rejection, quota cooldown, provider recovery, malformed output, correction, and credential-free startup. | Mocked adapters pass through normal orchestration. Before live release run the opted-in smoke independently with each provider and record which model served it. [Setup](../README.md#hosted-inference) |
+| 2. Extend the coordinator | Add versioned workflow metadata, typed source roles, route reason, active finding, stable decisions and output schemas. Adapt existing snapshots at read time. Separate the homepage catalog from internal workflow IDs. Implement explicit selection, Auto, one routing question, general review and manual switching. | Through `POST /api/find-missing`, compare explicit and Auto outcomes, replay a request, reject a stale write, switch with the original source intact and reopen a pre-upgrade review. |
+| 3. Implement quote and delivery | Add typed quote lines, decimal-safe totals, responsibilities and open charges. Use bathroom checks conditionally. Bind project comparisons to a selected approved version. Add confirmed delivery matches and a discrepancy report alongside the supplier draft. | The pricing and delivery examples below pass through Express, including missing fields, ambiguous units, edited drafts and reopen. |
+| 4. Implement lesson, interview and general | Ground lesson inferences in observations. Store editable teacher outputs. Seed a fictional case and record each link decision. For general review show the supplied standard, supported facts and next question. | Run the lesson, interview and general scenarios through the API. Reopening reproduces sources, decisions and outputs. Pass phases 2–4 before redesigning the screens. |
+| 5. Redesign the React experience | Update shared components and tokens first. Adapt the home catalog, review workspace, result editors, project navigation, browser metadata, generated documents, demos and empty states. | Walk all five entries on desktop and a narrow phone in both themes. Complete a real save, follow-up and reopen. Check keyboard use, an unavailable mic, a corrected multilingual transcript and labelled samples. |
+| 6. Release the upgrade | Run the complete suites and production build. Rehearse on a copy of a pre-upgrade database. Back up SQLite consistently before deployment. Rehearse restoring that backup with the previous app version. | Record commands, versions, observed results, provider modes and remaining limitations. Verify stakeholder links, scope history and both review stores after migration. |
 
----
+## How the agents work together
 
-# Definition of done for the core product
+The orchestrator is the existing Express service calling a registry of JavaScript handlers. Each handler can ask a hosted model to interpret language. A request invokes only the steps it needs. This keeps a delivery count functional without a model and lets the teacher or reviewer inspect the evidence behind an inference. The provider orchestrator in `ai-orchestrator.js` continues to handle availability and schema correction. It does not choose the user’s task.
 
-BoloBrief is ready for a serious pilot when a user can:
+| Step and owner | What it receives | What it returns and who acts on it |
+|---|---|---|
+| Intake and source preparation | Corrected text, language, optional original transcript and mode, selected task, typed references, optional review/revision/request ID | Coordinator stores stable source IDs. Unconfirmed extracted quantities carry a source pointer. The user can correct them before calculation. |
+| Router in `review-router.js` | Explicit choice or active workflow, intended output, reference types and sufficient excerpts from the current review, registry purpose/examples | A known workflow ID with reason, a question with plausible choices, or a general-review offer. Explicit choice wins. An apparent mismatch shows a switch. Clear Auto matches are visible and reversible. Unavailable classification exposes the manual picker. |
+| Selected specialist | Workflow contract, relevant source IDs/text, language, current answers, pending finding and typed inputs. A project comparison receives its authorised project/version snapshot. | Proposes findings, evidence, needed references, candidate line matches or interpretations and one next question. It can call only the tools declared for its workflow. |
+| Evidence and calculation tools | Proposed findings, exact source snapshots, confirmed values and units | Resolve excerpts against cited source IDs, verify required source roles and calculate typed results. Reject fabricated quotes or invalid values. A deterministic checklist may justify a scoped missing-information question. |
+| Follow-up and draft | Stable finding ID, user decision, supporting source revision, validated results and any existing authored draft | Apply the answer to that finding, regenerate affected fields and show changed wording. Keep manual edits until the user accepts a replacement. If a reference changes, reopen dependent decisions for confirmation. |
+| Coordinator and storage | Validated route, findings, answers, proposed output, current revision and request ID | Commit one revision atomically or return the prior successful review on replay. Keep the last good revision on failure. An explicit project approval uses the existing scope/change APIs. |
 
-1. Start a project by speaking naturally.
-2. Review and correct the transcript.
-3. Receive structured requirements with explicit/assumed/unknown status.
-4. Answer intelligent follow-up questions.
-5. Generate and edit a project scope.
-6. Approve and lock a versioned baseline.
-7. Record a new request later.
-8. See a comparison with the original scope.
-9. Understand why a request is new, already included, conflicting or unclear.
-10. Generate and approve a change request without losing the original agreement.
-11. Reopen the project and see all prior conversations, scope versions and decisions.
+A follow-up such as “Travel is included” carries the review ID, revision, request ID, selected travel finding and answer. The coordinator reloads the two confirmed visits and their source references, records the answer, rerenders the inclusion and returns the same ₹9,000 service subtotal. A second submission with the same request ID must have one effect. A workflow switch carries the original input and references, retains attributed history, and calculates fresh findings using answers applicable to the new workflow.
 
-The product should never silently make a commercial commitment or present an unverified technical conclusion as fact.
+Aim for zero model calls for arithmetic or a saved draft edit, one specialist call for routine interpretation, and one router call when local signals cannot decide. Allow one correction for invalid JSON, schema or evidence. Stop after a usable draft, a question or a recoverable error. Log workflow, provider/model, duration and failure class without raw sources, prompts, secrets or interview wording. Measure route/validation failures and latency by workflow and provider.
+
+## Tool connections and installation decisions
+
+| Tool | Who can use it | Setup and data boundary |
+|---|---|---|
+| Groq Chat Completions and Google Gemini generateContent | Router and selected reasoning specialist | Server-side HTTPS with Node fetch, Zod outputs and configured keys. Either configured provider may receive the task excerpts on failover. Configure only the providers approved for that deployment. [Groq API](https://console.groq.com/docs/api-reference) · [Gemini API](https://ai.google.dev/api/generate-content) |
+| Existing STT and TTS | Intake and optional playback | Keep local speech workers, optional Groq Whisper and browser speech fallback. The user reviews corrected text. Selecting Gemini for text does not change speech settings. |
+| Source lookup, pricing, quantity reconciliation, SQLite and document rendering | Workflow-specific code, with writes owned by the coordinator | Run in process. Supply named tools with typed inputs and outputs. Quote tools access the current quote and explicitly linked project. Delivery tools see the matched rows. Interview tools load only the seeded case. |
+| Existing read-only GitHub/local repository reader | Project feasibility only, on a user-selected repo | Keep scoped read access and optional server-side `GITHUB_TOKEN` for private repositories. No repository access is needed for the five home actions. |
+| Optional document extraction | Intake for a supported file type | Ship paste/manual entry first. If adding CSV or text-based PDF, evaluate `csv-parse` or `pdfjs-dist`, pin a tested version and validate file size/type. Retain row/page attribution, display extracted values, and require correction/confirmation. Show paste entry for unsupported/scanned files. [CSV Parse](https://csv.js.org/parse/) · [PDF.js](https://mozilla.github.io/pdf.js/) |
+
+The first release needs the current React, Express, SQLite, Zod and Node runtime. No agent-framework installation, MCP service, vector database or queue is required for these request/response handoffs. Consider a durable workflow runner only if future jobs need to resume independently of a user request. Evaluate any future external tool against a specific workflow, credential scope, data destination, timeout and reproducible test before exposing it. Messages and client documents are prepared for the user to copy, print or share.
+
+## Redesign within the current theme
+
+Use the homepage heading **What would you like to prepare or check?** and the description **Speak or type what you know. Add a document if you have one. We’ll show what needs clarification and what to do next.** The five action titles and copy are specified in the [workflow requirements](02_Functional_Requirements_and_Data_Model.md). Keep Projects and Recent reviews reachable from home and the sidebar. The unsure entry opens a blank composer with “Tell us what happened and what you’re trying to check.” as its placeholder.
+
+| Surface | Concrete change |
+|---|---|
+| Home and navigation | In `Dashboard.jsx`, feature five ordered task rows with a short description and a start action. Make “Compare interview accounts” open the seeded fictional case. Show recent reviews with their stage and a resume action. Update AppShell, Sidebar, command palette, browser title, demo surfaces, previews and exports to Spot the Gap. Preserve old deep links and stored theme preference. |
+| Intake | Adapt `FindMissing.jsx`, `useVoiceIntake` and the transcript editor. Keep voice/text controls, editable transcript, optional pasted references, and labelled sample input visible. Confirm critical values, show the active task and routing reason, and request a comparison reference only when necessary. |
+| Review | Use a findings list with an evidence/detail pane on desktop. On mobile expand the source and answer in the selected row. Show the issue, checked material, exact excerpt or calculation, significance, open question and next action. Announce saves and revision conflicts, and preserve input on retry. |
+| Result | Quote uses editable lines and print/copy preview. Delivery uses matched order/received rows and editable report/message. Lesson pairs each observation with the activity and check. Interview shows speaker-labelled excerpts, two time fields, link controls and history. General shows what is clear, unresolved and worth asking next. |
+| Theme and access | Keep warm paper and ink in light mode, matte obsidian in dark mode, monochrome actions, Instrument Serif headings, Plus Jakarta Sans body and JetBrains Mono metadata. Improve contrast via shared CSS tokens, use status color with text/icons, preserve visible focus and keyboard shortcuts, and test table navigation and phone overflow. [Design rules](../.agent/rules/ui-design-system.md) |
+
+## Release scenarios
+
+1. Start quotes from notes and from a pasted draft. Test a fixed fee, two maintenance visits at ₹4,500, hourly consulting with missing hours, and a recurring charge by period. Keep client-supplied parts explicit. Included travel updates wording at ₹9,000. Extra unpriced travel remains open. Three design concepts prompt a revision-round question. Print or copy and reopen the edited quote.
+2. In Auto, enter 24 ordered, 20 received, two damaged. Route to delivery and confirm units and matches. Expect four short, two damaged within the 20 and 18 undamaged. Exercise excess, missing order, conflicting units, unknown condition, editable report and supplier message.
+3. Enter a fractions objective and an anonymised observation. Verify each proposed gap cites the observation, two plausible explanations prompt a distinguishing question, and the edited activity and check survive reopen.
+4. Open the fictional case. Compare “around eight” and “just after eight” with separate interview and claimed-event times. Ask which day/event is meant. Exercise open, confirmed and rejected links. Reopen and verify actor, decision, prior state, excerpts and history.
+5. Try an ambiguous Auto request, an unsupported task and a classifier failure. Expect respectively one question, a general-review offer and a manual picker. Switch tasks, follow up and reopen without re-entering the account or references.
+6. Reopen legacy projects, an approved baseline and change history, a stakeholder URL, a bathroom draft and a pre-upgrade shared review. Test stale revisions and retries, two languages plus code-mixed text, unavailable speech, labelled demo and offline startup.
+
+Run `npm test` from each of `server/` and `client/`, then `npm run build` from `client/`. Use the live smoke with configured credentials separately. Verify each new workflow first through Express, then through the browser. Retain the proposed 24-fixture routing evaluation across explicit, ambiguous, unsupported and multilingual inputs. Target at least 90% correct routing or expected clarification on that set. Report the denominator, provider mode, latency, arithmetic discrepancies and user edits lost on reopen. Require all release scenarios to pass, with zero unsupported citations or invented charges on that set.
+
+## What the owner supplies
+
+1. Add the keys for the providers permitted to process review text to the backend configuration. Choose available model IDs if overriding defaults and restart. Run demo and per-provider live checks from the [setup guide](../README.md#hosted-inference).
+2. For the compatibility run, use a disposable copy of a legacy project with multiple approved versions and a stakeholder link.
+3. Review the quote wording, fictional interview script and anonymised lesson examples as acceptance fixtures. The implementation team can start with the scenarios above.
+4. Run the migration rehearsal, browser walkthroughs and provider checks before moving the new version onto the existing database. Publish the rebrand once the acceptance results are recorded.

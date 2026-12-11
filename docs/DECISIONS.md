@@ -1,4 +1,4 @@
-# BoloBrief — Architecture and Product Decision Log
+# Spot the Gap — architecture and product decision log
 
 Record durable decisions here so the agent does not repeatedly revisit settled choices. Newest decisions go first. A decision can be superseded, but do not silently delete history.
 
@@ -15,6 +15,34 @@ Record durable decisions here so the agent does not repeatedly revisit settled c
 ---
 
 ## Architecture & Security Decisions
+
+### DEC-015 — Typed review snapshots and approval boundaries
+
+- **Date** 2026-12-11
+- **Status** Implemented.
+- **Decision** Add schema-version 2 JSON to `missing_reviews` and use the existing transactional request table. Store the selected workflow, attributed sources and revisions, scoped answers, generated results and manually edited wording. Preserve older rows through read defaults.
+- **Consequences** Specialist changes recalculate on the retained sources. Source changes can reopen dependent answers while retaining authored output. Quote pricing and delivery arithmetic run in application code. The fictional fixture and its history stay scoped to each review. Only the existing project approval routes can approve a baseline or change.
+
+### DEC-016 — Replace the retired Groq default
+
+- **Date** 2026-12-11
+- **Status** Implemented and live verified with synthetic input.
+- **Decision** Default Groq chat to `openai/gpt-oss-120b` in server config, the example environment and Compose. Existing environment overrides remain effective. [Groq deprecations](https://console.groq.com/docs/deprecations)
+- **Evidence** The former default returned HTTP 404 in the live smoke. The replacement passed extraction and the Express maintenance quote. Mocked Gemini covered schema correction and quota fallback. Live Gemini passed with `gemini-flash-latest` after the configured Flash model returned HTTP 503.
+
+### DEC-014 — One coordinator and five user entry points
+
+- **Date** 2026-12-11
+- **Status** Implemented. See the current acceptance results in [implementation status](IMPLEMENTATION_STATUS.md).
+- **Decision** Extend `findMissing` and its registry with scoped specialist contexts, typed tools and source-backed outputs. Keep the five homepage actions distinct from internal workflow IDs. Use existing project services for approved scope changes. Complete the fictional interview case within this release.
+- **Consequences** Reuse DEC-010 and DEC-011 for compatibility. The two-entry homepage and original audience restriction in DEC-001 are superseded for new reviews. Apply the existing dual-theme design system after the shared API passes the release scenarios.
+
+### DEC-013 — Hosted provider and credential fallback
+
+- **Date** 2026-12-11
+- **Status** Accepted and implemented. Supersedes the sole-provider portion of DEC-012.
+- **Decision** Use Groq and Google Gemini through server-side HTTP adapters with numbered credentials, process-local credential rejection and shared provider cooldowns. Prefer Groq for compatibility. Continue using the same Zod and evidence validation on both.
+- **Consequences** Configuring both providers permits the same review text to reach either on fallback. Speech remains independently configured. Shared quotas call for provider failover. Additional keys support credential replacement. The default app still starts without credentials.
 
 ### DEC-011 — Shared review orchestration and saved routing
 
@@ -96,7 +124,7 @@ Record durable decisions here so the agent does not repeatedly revisit settled c
 ### DEC-012 — Hosted LLM providers only
 
 - **Date** 2026-12-10
-- **Status** ACCEPTED
+- **Status** Sole-provider choice superseded by DEC-013. Hosted inference remains the deployment model.
 - **Context** BoloBrief should run language models hosted by web services, with Groq as its current provider.
 - **Decision** Use Groq as the sole LLM adapter and require `GROQ_API_KEY` for live inference. Missing credentials or explicit demo mode use the labelled deterministic demo path. Local STT/TTS remain separate speech-service options.
 - **Consequences** Remove local LLM dependencies, configuration, status flags, startup checks, and setup guidance. Adding another hosted provider requires a remote provider adapter and explicit configuration.

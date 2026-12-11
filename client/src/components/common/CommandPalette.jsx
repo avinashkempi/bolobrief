@@ -189,7 +189,7 @@ export function CommandPalette({ open, onClose }) {
 
       <div className="px-4 py-2 bg-surface border-t border-subtle flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-ink-muted">
         <span>↑↓ Navigate · ↵ Open</span>
-        <span>BoloBrief Ledger</span>
+        <span>Spot the Gap</span>
       </div>
     </dialog>
   )

@@ -1,18 +1,56 @@
 /**
- * Opt-in smoke test for hosted Groq LLM and configured speech services.
+ * Opt-in smoke test for hosted LLM and configured speech services.
  * Skips offline services cleanly without failing; fails only if a reachable service errors.
  */
+import { once } from 'node:events';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import config from '../src/utils/config.js';
 import * as llm from '../src/services/llm.js';
 import * as sttClient from '../src/services/stt-client.js';
 import * as ttsClient from '../src/services/tts-client.js';
 import { ExtractionSchema } from '../src/schemas/aiSchemas.js';
 import { buildExtractionPrompt } from '../src/prompts/extraction.js';
 
-async function run() {
-  console.log('=== BoloBrief Live-Model Smoke Check ===');
-  let failures = 0;
+async function smokeReview(provider) {
+  const directory = mkdtempSync(join(tmpdir(), 'spot-provider-smoke-'));
+  Object.assign(config, { dbPath: join(directory, 'review.db'), uploadDir: join(directory, 'uploads'), demoMode: 'off' });
+  const { createApp } = await import('../src/index.js');
+  const { closeDatabase } = await import('../src/db/schema.js');
+  const server = createApp().listen(0, '127.0.0.1');
+  try {
+    await once(server, 'listening');
+    const res = await fetch(`http://127.0.0.1:${server.address().port}/api/find-missing`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        selectedUseCaseId: 'project-quote',
+        input: 'Two maintenance visits at ₹4,500 each. Client supplies parts.',
+      }),
+    });
+    const { review, error } = await res.json();
+    if (!res.ok || review?.execution?.provider !== provider || review?.output?.totals?.[0]?.amountMinor !== '900000') {
+      throw new Error(`Express quote smoke did not return a hosted ${provider} review with the expected subtotal (${error?.code || res.status}).`);
+    }
+    console.log(`[PASS] Express quote review used ${review.execution.provider} (${review.execution.model}) and returned ₹9,000.`);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+    closeDatabase();
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
 
-  // 1. Hosted LLM (Groq)
+async function run() {
+  console.log('=== Spot the Gap Live-Model Smoke Check ===');
+  let failures = 0;
+  const [provider] = process.argv.slice(2);
+  if (provider) {
+    if (!['groq', 'gemini'].includes(provider)) throw new Error('Choose groq or gemini.');
+    if (!config[provider].keys.length) throw new Error(`No key configured for ${provider}.`);
+    config[provider === 'groq' ? 'gemini' : 'groq'].keys = [];
+  }
+
+  // 1. Hosted LLM
   const llmAvailable = await llm.isAvailable();
   const llmInfo = llm.getActiveProviderInfo();
   if (!llmAvailable) {
@@ -24,11 +62,17 @@ async function run() {
       { schema: ExtractionSchema }
     );
     if (res.success && res.parsed?.project_name) {
-      console.log(`[PASS] LLM extracted project "${res.parsed.project_name}" with ${res.parsed.features?.length || 0} features`);
+      console.log(`[PASS] ${res.provider} (${res.model}) extracted project "${res.parsed.project_name}" with ${res.parsed.features?.length || 0} features`);
     } else {
       console.error(`[FAIL] LLM extraction failed: ${res.error}`);
       failures++;
     }
+  }
+
+  if (provider) {
+    if (!failures) await smokeReview(provider);
+    process.exitCode = failures ? 1 : 0;
+    return;
   }
 
   // 2. STT (:8001 or Groq)
@@ -45,7 +89,7 @@ async function run() {
     console.log(`[SKIP] TTS (${ttsStatus.provider}) is offline`);
   } else {
     console.log(`[RUN]  TTS (${ttsStatus.provider}) synthesis smoke test...`);
-    const ttsRes = await ttsClient.synthesize('Hello from BoloBrief.', 'en-IN');
+    const ttsRes = await ttsClient.synthesize('Hello from Spot the Gap.', 'en-IN');
     if (ttsRes.success && ttsRes.audio?.length > 100) {
       console.log(`[PASS] TTS synthesized ${ttsRes.audio.length} bytes (${ttsRes.contentType})`);
     } else {
@@ -57,4 +101,7 @@ async function run() {
   if (failures > 0) process.exit(1);
 }
 
-run();
+run().catch((error) => {
+  console.error(`[FAIL] ${error.message}`);
+  process.exitCode = 1;
+});

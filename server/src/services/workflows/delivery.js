@@ -15,7 +15,8 @@ function readRows(source, received) {
 
 const key = ({ item, unit }) => JSON.stringify([item.toLowerCase(), unit.toLowerCase()]);
 
-export function reviewDelivery({ references, confirmed, input, followUps }) {
+export function reviewDelivery({ references, confirmed, input, followUps, typedInputs }) {
+  if (typedInputs?.rows?.length) return reconcileTyped(typedInputs.rows, confirmed);
   const order = references.filter(({ type }) => type === 'order');
   const received = references.filter(({ type }) => type === 'received');
   const needed = [];
@@ -36,6 +37,7 @@ export function reviewDelivery({ references, confirmed, input, followUps }) {
   }
   const findings = [];
   const discrepancies = [];
+  const rows = [];
   const keys = new Set([...orderedRows, ...receivedRows].filter(({ valid }) => valid).map(key));
 
   for (const [index, row] of [...orderedRows, ...receivedRows].entries()) {
@@ -59,6 +61,8 @@ export function reviewDelivery({ references, confirmed, input, followUps }) {
     const counted = actual[0].count;
     const damaged = actual[0].damage;
     const difference = counted - ordered;
+    const row = { item, unit, ordered, received: counted, damaged, evidence, ...quantities(ordered, counted, damaged) };
+    rows.push(row);
     if (difference || damaged) {
       discrepancies.push({ item, unit, ordered, received: counted, difference, damaged, evidence });
       const checked = `${counted} received − ${ordered} ordered = ${difference} ${unit}.${damaged ? ` Damaged within received count: ${damaged} ${unit}.` : ''}`;
@@ -71,9 +75,61 @@ export function reviewDelivery({ references, confirmed, input, followUps }) {
   return {
     findings,
     details: { discrepancies },
+    output: { rows, ...summarize(rows) },
     draft: discrepancies.length ? ['Hello, could you help reconcile these delivery lines?', '',
       ...discrepancies.map(({ item, unit, ordered, received: count, damaged }) =>
         `- ${item}: ordered ${ordered} ${unit}, received ${count} ${unit}${damaged ? `, including ${damaged} damaged` : ''}.`),
       '', 'Please let us know the next step. Thank you.'].join('\n') : null,
   };
+}
+
+function summarize(rows) {
+  const report = ['Spot the Gap · Delivery discrepancy report', ...rows.map((row) =>
+    row.shortage === undefined ? `${row.item}: awaiting confirmation`
+      : `${row.item}: ${row.ordered} ordered, ${row.received} received, ${row.shortage} short, ${row.excess} excess, ${row.damaged ?? 'unknown'} damaged, ${row.undamaged ?? 'unknown'} undamaged (${row.unit}).`)].join('\n');
+  const differences = rows.filter(({ shortage, excess, damaged }) => shortage || excess || damaged);
+  const supplierMessage = differences.length ? ['Hello, could you help reconcile these delivery lines?', '',
+    ...differences.map(({ item, unit, ordered, received, damaged }) =>
+      `- ${item}: ordered ${ordered} ${unit}, received ${received} ${unit}${damaged ? `, including ${damaged} damaged` : ''}.`),
+    '', 'Please let us know the next step. Thank you.'].join('\n') : '';
+  return { report, supplierMessage };
+}
+
+function reconcileTyped(rows, confirmed) {
+  const findings = [];
+  const keys = rows.map(({ item }) => item.toLowerCase());
+  const reconciled = rows.map((row, index) => {
+    const { item, ordered, received, damaged, orderUnit, receivingUnit, orderPack, receivedPack, baseUnit } = row;
+    const evidence = [{ sourceId: `delivery:${row.id}`, quote: JSON.stringify(row) }];
+    const converts = orderPack !== null || receivedPack !== null;
+    const sameUnit = orderUnit && receivingUnit && orderUnit.toLowerCase() === receivingUnit.toLowerCase();
+    const missingCount = ordered === null || received === null;
+    const invalidMatch = keys.indexOf(keys[index]) !== keys.lastIndexOf(keys[index]);
+    const unitsKnown = converts ? Boolean(orderUnit && receivingUnit && baseUnit && orderPack && receivedPack) : sameUnit;
+    if (!confirmed || missingCount || invalidMatch || !unitsKnown || (damaged !== null && damaged > received)) {
+      findings.push(finding(`row-${index}`, missingCount ? 'missing' : 'ambiguous', item,
+        'Checked the matched row, its units, quantities and condition.',
+        'Confirm one match, both counts, equivalent units or both pack sizes, and damage within the received count.', evidence));
+      return row;
+    }
+    const expected = ordered * (orderPack || 1);
+    const counted = received * (receivedPack || 1);
+    const damage = damaged === null ? null : damaged * (receivedPack || 1);
+    if (damage === null) findings.push(finding(`condition-${index}`, 'unverified', item,
+      'Damage was left blank in the receiving row.', 'Check condition and enter the damaged count, including zero when confirmed.', evidence));
+    const result = { item, evidence, unit: converts ? baseUnit : orderUnit, ordered: expected, received: counted, damaged: damage, ...quantities(expected, counted, damage) };
+    if (result.shortage || result.excess || damage) {
+      const checked = `${counted} received − ${expected} ordered = ${result.difference} ${result.unit}. Damage within received: ${damage ?? 'unknown'}.`;
+      findings.push({ ...finding(`difference-${index}`, 'conflicting', item, checked,
+        'Ask the supplier to reconcile the discrepancy or replace damaged units.', evidence), calculation: checked });
+    }
+    return { ...result, id: row.id };
+  });
+  const documents = summarize(reconciled);
+  return { findings, output: { rows: reconciled, ...documents }, draft: documents.supplierMessage };
+}
+
+function quantities(ordered, received, damaged) {
+  return { difference: received - ordered, shortage: Math.max(ordered - received, 0),
+    excess: Math.max(received - ordered, 0), undamaged: damaged === null ? null : received - damaged };
 }
