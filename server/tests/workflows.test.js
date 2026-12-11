@@ -9,7 +9,7 @@ const testDirectory = mkdtempSync(join(tmpdir(), 'bolobrief-workflows-'));
 process.env.DB_PATH = join(testDirectory, 'test.db');
 process.env.UPLOAD_DIR = join(testDirectory, 'uploads');
 process.env.DEMO_MODE = 'off';
-process.env.GROQ_API_KEY = 'test-key';
+process.env.GEMINI_API_KEY = 'test-key';
 const { createApp } = await import('../src/index.js');
 const { default: config } = await import('../src/utils/config.js');
 const { closeDatabase, getDb } = await import('../src/db/schema.js');
@@ -95,28 +95,28 @@ test('provider-backed brief review persists grounded findings and retries failed
   let respondWithFindings = false;
   const model = createServer((req, res) => {
     res.setHeader('Content-Type', 'application/json');
-    assert.equal(req.url, '/chat/completions');
+    assert.equal(req.url, `/models/${config.gemini.model}:generateContent`);
     req.resume();
     req.once('end', () => res.end(JSON.stringify({
-      model: config.groq.model,
-      choices: [{ message: { role: 'assistant', content: respondWithFindings ? JSON.stringify({
+      model: config.gemini.model,
+      candidates: [{ content: { parts: [{ text: respondWithFindings ? JSON.stringify({
         project_name: 'Clinic portal',
         follow_up_question: 'Who signs off the booking rules?',
         review_checks: [
           { item: 'responsibilities', question: 'Who signs off the booking rules?', source_quote: 'Reception will take bookings' },
           { item: 'dependencies', question: 'Which calendar must it integrate with?', source_quote: 'Google Calendar already chosen' },
         ],
-      }) : 'Malformed response' } }],
+      }) : 'Malformed response' }] } }],
     })));
   });
   const app = createApp();
   const server = app.listen(0, '127.0.0.1');
   model.listen(0, '127.0.0.1');
   await Promise.all([server, model].map((listener) => new Promise((resolve) => listener.once('listening', resolve))));
-  const previousUrl = config.groq.url;
-  config.groq.url = `http://127.0.0.1:${model.address().port}`;
+  const previousUrl = config.gemini.url;
+  config.gemini.url = `http://127.0.0.1:${model.address().port}`;
   t.after(async () => {
-    config.groq.url = previousUrl;
+    config.gemini.url = previousUrl;
     await Promise.all([server, model].map((listener) => new Promise((resolve) => listener.close(resolve))));
     closeDatabase();
   });

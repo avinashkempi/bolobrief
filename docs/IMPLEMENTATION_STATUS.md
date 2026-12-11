@@ -2,6 +2,15 @@
 
 **Updated 2026-12-11.** Spot the Gap serves five homepage actions through the existing React, Express, SQLite and speech-service stack.
 
+### Hosted API key routing
+
+- Gemini is primary for hosted text inference. Groq Whisper is primary for hosted transcription. The shared key pool rotates past rejected or quota-limited credentials and only switches providers when all usable primary keys are on quota cooldown. Explicit local STT continues to select the speech worker.
+- Changed the hosted adapters, transcription endpoint, service status, Compose defaults and environment reference. The mocks verified Gemini text correction, quota exhaustion and recovery, rejection and service-error handling, and Groq-to-Gemini transcription through `POST /api/stt/transcribe` with code-mixed text and language normalization.
+- Server tests passed **41/41**, client tests passed **6/6**, and the Vite production build, Compose configuration checks and `git diff --check` passed.
+- Live transcription and live quota exhaustion are pending. The routing checks used local provider mocks and synthetic audio bytes.
+
+### Spot the Gap release checks
+
 | Area | Observed result |
 |---|---|
 | Quote | Express and desktop/mobile Chrome verified two maintenance visits at ₹4,500, ₹9,000 in the draft, and the same subtotal after confirming included travel. Express verified an open extra travel charge, revision rounds for three design concepts, a fixed quote check, hourly pricing with missing and confirmed hours, a separate monthly recurring subtotal, commercial readiness and exact approved-version linkage. Chrome generated quote PDFs in both themes. |

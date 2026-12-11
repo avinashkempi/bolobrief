@@ -47,6 +47,7 @@ async function run() {
   if (provider) {
     if (!['groq', 'gemini'].includes(provider)) throw new Error('Choose groq or gemini.');
     if (!config[provider].keys.length) throw new Error(`No key configured for ${provider}.`);
+    config.llm.primaryProvider = provider;
     config[provider === 'groq' ? 'gemini' : 'groq'].keys = [];
   }
 

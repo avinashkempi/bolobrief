@@ -39,7 +39,7 @@ Open `http://localhost:5173`. Offline workflows use the supplied text and local 
 
 ## Hosted inference
 
-Use Node 22.13 or newer. For live reviews, copy [.env.example](.env.example) to the root `.env` and fill in one provider key. Use `cp -n .env.example .env` to preserve an existing file. Fill in both keys if you want provider fallback. For native startup, put the keys in `server/.env` if that file already exists because it takes precedence over the root file. Docker Compose reads the root environment. Keep keys on the backend and out of version control.
+Use Node 22.13 or newer. For live reviews, copy [.env.example](.env.example) to the root `.env` and fill in a Gemini key. Add a Groq key for hosted transcription. Use `cp -n .env.example .env` to preserve an existing file. For native startup, put the keys in `server/.env` if that file already exists because it takes precedence over the root file. Docker Compose reads the root environment. Keep keys on the backend and out of version control.
 
 ```dotenv
 GROQ_API_KEY_1=
@@ -48,9 +48,11 @@ GEMINI_API_KEY_1=
 
 The [environment template](.env.example) lists all app settings with optional entries commented out. Add slots `_2` and `_3` when you have additional keys. The unnumbered slot is also supported for each provider.
 
-Groq is tried first. Within a provider the server skips blank and duplicate keys, tries numbered slots in order and then the unnumbered `GROQ_API_KEY` or `GEMINI_API_KEY`. An expired or rejected credential falls through to the next eligible key. A quota response pauses the whole provider, respects `Retry-After` when supplied and tries the other configured provider. Additional same-account keys support credential replacement. Groq rate limits apply at the organization level and Gemini limits at the project level. [Groq rate limits](https://console.groq.com/docs/rate-limits) · [Gemini rate limits](https://ai.google.dev/gemini-api/docs/rate-limits)
+Google Gemini handles text inference, including reviews and brief analysis. Groq Whisper handles hosted speech-to-text. Each pool skips blank and duplicate entries and tries the numbered slots before the unnumbered key. A quota response cools down the affected key and model, and the server tries the next eligible key. The other provider receives the request only once every usable primary key is on quota cooldown. An invalid credential is skipped. Missing keys, non-quota errors and timeouts do not trigger a provider switch. A pool recovers automatically when a key's cooldown expires.
 
-Set `GROQ_MODEL` or `GEMINI_MODEL` to a model available to your account. Defaults are `openai/gpt-oss-120b` and `gemini-flash-latest`. If your existing environment pins the retired `llama-3.3-70b-versatile` default, update that setting to `openai/gpt-oss-120b`. See [Groq’s deprecation notice](https://console.groq.com/docs/deprecations). Restart the backend or recreate the Compose backend after editing credentials. With both providers configured, review material may be sent to either. Text inference and speech use independent settings. Optional Groq STT uses the unnumbered Groq key, or the first numbered Groq key if the unnumbered key is empty. [Gemini model catalog](https://ai.google.dev/gemini-api/docs/models)
+Keys can share quota. Gemini limits apply at the project level, and Groq organization limits can apply across projects. Extra keys inside a shared quota do not add capacity. [Gemini rate limits](https://ai.google.dev/gemini-api/docs/rate-limits) · [Groq rate limits](https://console.groq.com/docs/rate-limits)
+
+With a Groq key, transcription defaults to hosted mode. Set `STT_PROVIDER=local` to use the local speech worker. During quota fallback Gemini receives the recording for transcription, and Groq can receive text for review. Set `GEMINI_MODEL` to a model that accepts audio and supports structured output if you override `gemini-flash-latest`. Groq uses `whisper-large-v3-turbo` for speech and `openai/gpt-oss-120b` for text by default. Restart the backend or recreate the Compose backend after editing credentials. [Gemini audio formats and capabilities](https://ai.google.dev/gemini-api/docs/audio)
 
 Start with `./start.sh` or `docker compose up --build`. Open Settings to check the model and mode. With `DEMO_MODE=auto`, turn off the saved demo preference for live reviews. Use `DEMO_MODE=on` for a repeatable offline demo. A health check reports eligible configuration. To verify actual inference with synthetic input, run the following from `server/` for each provider you configured.
 
@@ -67,8 +69,8 @@ Set these on the backend service’s **Environment** page. The [configuration re
 
 | Setting | What to do on Render |
 |---|---|
-| Groq or Gemini keys | Add one key for live AI reviews. Add both providers for fallback. Text uses Groq first. The default models are `openai/gpt-oss-120b` and `gemini-flash-latest`. |
-| `STT_PROVIDER` | Set `groq` for live transcription through Groq Whisper, using a Groq key. Use `local` with `STT_URL` if you run a separate STT worker. Text entry works without either speech service. |
+| Gemini and Groq keys | Add a Gemini key for live reviews and a Groq key for hosted transcription. Configure both to enable quota fallback. |
+| `STT_PROVIDER` | A configured Groq key selects hosted transcription by default. Use `local` with `STT_URL` if you run a separate STT worker. |
 | `DB_PATH` | Keep the current database path if it already points to a persistent disk. If setting up a new disk mounted at `/var/data`, use `/var/data/bolobrief.db` to retain projects and reviews across deploys and restarts. [Render persistent disks](https://render.com/docs/disks) |
 | `UPLOAD_DIR` | The default is `./uploads`. Use `/var/data/uploads` for retained voice reference files when the disk is mounted at `/var/data`. Regular transcription uploads are temporary. |
 | `PORT` | Render provides `10000` by default and Express reads it. Set a custom value only if needed for your service. [Render port binding](https://render.com/docs/web-services#port-binding) |

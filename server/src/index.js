@@ -169,7 +169,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const { provider, model } = getActiveProviderInfo();
     const providerLabel = provider === 'gemini' ? 'Google AI Studio' : 'Groq';
     const sttInfo = getActiveSttInfo();
-    const sttLabel = sttInfo.provider === 'groq' ? `Groq STT (${sttInfo.model})` : 'SraVaani STT';
+    const sttLabel = sttInfo.provider === 'local' ? 'SraVaani STT'
+      : `${sttInfo.provider === 'gemini' ? 'Google AI Studio' : 'Groq'} STT (${sttInfo.model})`;
     console.log(`\n🚀 BoloBrief API running on http://localhost:${config.port}`);
     console.log(`   ${providerLabel} (${model}): ${status.llm ? '✓ configured' : '✗ no eligible key (demo fallback)'}`);
     console.log(`   ${sttLabel}: ${status.stt ? '✓ connected' : '✗ offline (demo/text fallback)'}`);

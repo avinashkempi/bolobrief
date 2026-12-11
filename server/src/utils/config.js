@@ -26,10 +26,11 @@ const groqKeys = readKeys('GROQ_API_KEY');
 const config = {
   port: parseInt(process.env.PORT, 10) || 3001,
 
+  llm: { primaryProvider: 'gemini' },
+
   // Groq LLM & STT
   groq: {
     keys: groqKeys,
-    apiKey: process.env.GROQ_API_KEY?.trim() || groqKeys[0] || '',
     url: process.env.GROQ_URL || 'https://api.groq.com/openai/v1',
     model: process.env.GROQ_MODEL || 'openai/gpt-oss-120b',
     sttModel: process.env.GROQ_STT_MODEL || 'whisper-large-v3-turbo',
@@ -43,9 +44,9 @@ const config = {
     timeoutMs: parseInt(process.env.GEMINI_TIMEOUT_MS, 10) || 60_000,
   },
 
-  // Speech-to-Text ('local' SraVaani/faster-whisper | 'groq' Whisper) — independent of LLM provider
+  // Hosted transcription starts with Groq. Local workers are also supported.
   stt: {
-    provider: (process.env.STT_PROVIDER || 'local').toLowerCase(),
+    provider: (process.env.STT_PROVIDER || (groqKeys.length ? 'groq' : 'local')).toLowerCase(),
     url: process.env.STT_URL || 'http://localhost:8001',
     timeoutMs: parseInt(process.env.STT_TIMEOUT_MS, 10) || 60_000,
   },

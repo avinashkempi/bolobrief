@@ -9,7 +9,7 @@ import { join } from 'node:path';
 const directory = mkdtempSync(join(tmpdir(), 'bolobrief-find-missing-'));
 Object.assign(process.env, {
   DB_PATH: join(directory, 'test.db'), UPLOAD_DIR: join(directory, 'uploads'),
-  DEMO_MODE: 'on', GROQ_API_KEY: 'test-key',
+  DEMO_MODE: 'on', GEMINI_API_KEY: 'test-key',
 });
 const { createApp } = await import('../src/index.js');
 const { closeDatabase } = await import('../src/db/schema.js');
@@ -158,7 +158,7 @@ test('model router and specialists validate output and leave a saved review avai
   let mode = 'route-failure';
   const model = createServer((req, res) => {
     res.setHeader('Content-Type', 'application/json');
-    assert.equal(req.url, '/chat/completions');
+    assert.equal(req.url, `/models/${config.gemini.model}:generateContent`);
     req.resume();
     req.once('end', () => {
       const content = {
@@ -171,18 +171,18 @@ test('model router and specialists validate output and leave a saved review avai
         'lesson-good': JSON.stringify({ findings: [], activity: 'Compare two new examples.', followUpQuestion: 'Which is greater and why?' }),
         'lesson-bad': JSON.stringify({ findings: [{ id: 'fake', status: 'unverified', item: 'Misconception', checked: 'Observation', nextAction: 'Check again', evidence: [{ sourceId: 'reference:observations', quote: 'Invented quote' }] }] }),
       }[mode];
-      res.end(JSON.stringify({ model: config.groq.model, choices: [{ message: { role: 'assistant', content } }] }));
+      res.end(JSON.stringify({ model: config.gemini.model, candidates: [{ content: { parts: [{ text: content }] } }] }));
     });
   }).listen(0, '127.0.0.1');
   await new Promise((resolve) => model.once('listening', resolve));
-  const previousUrl = config.groq.url;
+  const previousUrl = config.gemini.url;
   t.after(async () => {
     config.demoMode = 'on';
-    config.groq.url = previousUrl;
+    config.gemini.url = previousUrl;
     await new Promise((resolve) => model.close(resolve));
   });
   config.demoMode = 'off';
-  config.groq.url = `http://127.0.0.1:${model.address().port}`;
+  config.gemini.url = `http://127.0.0.1:${model.address().port}`;
   await refreshServiceStatus(true);
   const decision = await post({ input: 'Please check this before Tuesday.' });
   assert.ok(decision.options.includes('project-quote'));

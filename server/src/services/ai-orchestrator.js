@@ -43,7 +43,7 @@ export async function refreshServiceStatus(force = false) {
         available: sttStatus.available,
         provider: sttStatus.provider,
         model: sttStatus.model,
-        mode: demoForced || !sttStatus.available ? 'demo' : (sttStatus.provider === 'groq' ? 'external' : 'local'),
+        mode: demoForced || !sttStatus.available ? 'demo' : (['groq', 'gemini'].includes(sttStatus.provider) ? 'external' : 'local'),
       },
       tts: {
         available: ttsStatus.available,
@@ -71,12 +71,12 @@ export function isDemoModeForced() {
 
 export async function shouldUseDemoForLLM() {
   if (isDemoModeForced()) return true;
-  const status = await refreshServiceStatus();
-  return !status.llm;
+  return !(await llm.isAvailable());
 }
 
 export async function shouldUseDemoForSTT() {
   if (isDemoModeForced()) return true;
+  if (config.stt.provider === 'groq') return !(await sttClient.isAvailable());
   const status = await refreshServiceStatus();
   return !status.stt;
 }

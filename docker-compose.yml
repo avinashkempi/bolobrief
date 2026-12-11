@@ -27,7 +27,7 @@ services:
       - NODE_ENV=production
       - DB_PATH=./data/bolobrief.db
       - UPLOAD_DIR=./uploads
-      - STT_PROVIDER=${STT_PROVIDER:-local}
+      - STT_PROVIDER=${STT_PROVIDER:-}
       - GROQ_API_KEY=${GROQ_API_KEY:-}
       - GROQ_API_KEY_1=${GROQ_API_KEY_1:-}
       - GROQ_API_KEY_2=${GROQ_API_KEY_2:-}

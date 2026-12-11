@@ -55,10 +55,11 @@ flowchart TB
     Orch --> TTSCli
     Orch --> Demo
 
-    LLM -->|"Groq hosted API"| Groq
-    LLM -->|"Gemini generateContent"| Gemini["Google AI Studio"]
+    LLM -->|"Text quota fallback"| Groq
+    LLM -->|"Primary text inference"| Gemini["Google AI Studio"]
     STTCli -->|"STT_PROVIDER=local"| STT
-    STTCli -->|"STT_PROVIDER=groq"| Groq
+    STTCli -->|"Primary hosted STT"| Groq
+    STTCli -->|"Hosted STT quota fallback"| Gemini
     TTSCli -->|"POST /synthesize"| TTS
 ```
 
@@ -223,7 +224,7 @@ All routes are wrapped in `AppShell` (`client/src/components/layout/AppShell.jsx
 
 ## 4. Speech-to-Text (STT) Integration & Runtime
 
-STT is routed by `server/src/services/stt-client.js` based on `STT_PROVIDER` (default `'local'`):
+STT is routed by `server/src/services/stt-client.js`. A configured Groq key selects hosted STT by default. `STT_PROVIDER=local` selects the local worker.
 
 1. **Local FastAPI Service (`services/stt/app.py`, port `8001`):**
    - **Default Backend (`STT_BACKEND=faster-whisper`):** Uses `faster-whisper` (`WhisperModel`) with `WHISPER_MODEL=small`, `WHISPER_COMPUTE_TYPE=int8` on `DEVICE=cpu`, `beam_size=1`, and Silero VAD (`vad_filter=True`, `min_silence_duration_ms=400`).
@@ -233,6 +234,7 @@ STT is routed by `server/src/services/stt-client.js` based on `STT_PROVIDER` (de
 2. **Groq Cloud Whisper (`STT_PROVIDER=groq`):**
    - Sends `multipart/form-data` directly from `stt-client.js` to `POST https://api.groq.com/openai/v1/audio/transcriptions` using model `whisper-large-v3-turbo` (`GROQ_STT_MODEL`) and `response_format=verbose_json`.
    - Maps app locales (`en-IN`, `kn-IN`, `hi-IN`, `ta-IN`, `te-IN`, `mr-IN`, etc.) to Whisper ISO-639-1 codes (`toWhisperLanguage`).
+   - When all usable Groq keys are on quota cooldown for the Whisper model, sends inline audio to Gemini generateContent and reads a structured transcript and detected language.
 
 ---
 
@@ -262,7 +264,7 @@ TTS operates across two layers:
 
 The server uses Node fetch for Groq Chat Completions and Gemini generateContent. `llm.js` converts the same message list to provider-specific headers, roles, JSON mode and response shape. Each provider has its own model and timeout. The Groq base URL remains configurable. Gemini receives the API key in the request header. Both feed the existing validation and single correction path.
 
-Use numbered key slots 1–3 in order, followed by the unnumbered key, trimming blanks and deduplicating per provider. Prefer Groq, then Gemini. An HTTP 401 or recognised Gemini invalid/expired-key response disables the credential in memory until restart. HTTP 429 and transient server errors pause that provider and fall through to the other. Honour Retry-After or use a 60-second default. Network errors pause the provider for 15 seconds. Invalid requests return a bounded error. Secrets and upstream response bodies are excluded from error text. Availability reflects eligible configuration. The live smoke tests exercise inference. Cooldowns are per server process. Speech has an independent provider selection and does not fail over to Gemini.
+Use numbered key slots 1–3 in order, followed by the unnumbered key, trimming blanks and deduplicating per provider. Gemini is primary for text and Groq for hosted transcription. The shared key pool disables rejected credentials until restart and cools down each quota-limited key for its model. It honors `Retry-After` or Gemini's retry delay when supplied, with a 60-second default. The alternate provider is eligible only when all usable primary keys are on quota cooldown. Non-quota errors and timeouts return a bounded error. Secrets and upstream response bodies stay out of error text. Health reports the currently eligible provider and model. Cooldowns are per server process.
 
 - **Prompt Templates (`server/src/prompts/`):**
   - `extraction.js` (`buildExtractionPrompt`): Extracts `project_name`, `objectives`, `features`, `constraints`, `missing_info`, and one `follow_up_question` in the target language.
@@ -369,7 +371,7 @@ Running `node src/db/seed.js` (or starting the server with `SEED_DEMO=true` when
 2. **Upload to Backend:** `transcribeAudio()` (`client/src/api/conversations.js`) posts `FormData` (`audio` as `recording.webm`, `language`, `context`) to `POST /api/stt/transcribe`.
 3. **Backend Temporary Storage (`server/src/routes/transcription.js`):**
    - `multer.diskStorage` writes the file to `config.uploadDir` (`./uploads/stt-<uuid>.<ext>`), enforcing a 25 MB limit and audio extension/MIME whitelist.
-   - `sttClient.transcribe(filePath, language)` reads the file into a `Buffer` and forwards it to either Groq Whisper or the local STT FastAPI service.
+   - `sttClient.transcribe(filePath, language)` reads the file into a `Buffer` and forwards it to the configured local STT service or to the hosted Groq-to-Gemini transcription path.
    - In the `finally` block, `unlinkSync(filePath)` **immediately deletes** the temporary uploaded recording from `server/uploads/`.
 4. **STT Service Processing (`services/stt/app.py`):**
    - Writes the uploaded bytes to a system temp file, converts to 16 kHz mono WAV via `convert_to_wav()` (`torchaudio` / `soundfile`), runs inference, and unlinks both temp files in `finally`.
@@ -389,7 +391,7 @@ Defined in `docker-compose.yml`, `client/Dockerfile`, `server/Dockerfile`, `serv
 | `stt` | `python:3.12-slim` | `8001:8001` | `with-models` | Installs `libsndfile1`, `ffmpeg`, `requirements.txt`; 8 GB memory limit; `MODEL_PATH=ARTPARK-IISc/SraVaani-1.0` |
 | `tts` | `python:3.12-slim` | `8002:8002` | `with-models` | Installs `libsndfile1`, `ffmpeg`, `requirements.txt`; 8 GB memory limit; `MODEL_PATH=ARTPARK-IISc/DhVaani-0.5` |
 
-- **Default startup (`docker compose up`)** starts `client` and `backend`. The backend uses configured Groq or Gemini credentials for LLM inference and STT/TTS at `host.docker.internal`. Optional STT and TTS containers run under the `with-models` profile. Set `STT_URL=http://stt:8001` and `TTS_URL=http://tts:8002` to use those containers directly.
+- **Default startup (`docker compose up`)** starts `client` and `backend`. The backend uses Gemini credentials for text and Groq credentials for hosted transcription. Local speech workers use `host.docker.internal` by default. Optional STT and TTS containers run under the `with-models` profile. Set `STT_PROVIDER=local`, `STT_URL=http://stt:8001` and `TTS_URL=http://tts:8002` to use those containers directly.
 - **Native macOS Startup (`start.sh`):** Checks Node.js, seeds SQLite if missing, starts Express (`:3001`) and Vite (`:5173`), and optionally prompts to start `services/stt` and `services/tts` using local Python virtualenvs (`$HOME/Projects/indic-speech/sravaani/.venv` and `dhvaani/.venv`).
 
 ---
@@ -405,15 +407,15 @@ Loaded by `server/src/utils/config.js` (checking `server/.env`, then root `.env`
 | `DB_PATH` | `./data/bolobrief.db` | Backend | SQLite database file path |
 | `UPLOAD_DIR` | `./uploads` | Backend | Directory for temp STT & voice-reference uploads |
 | `MAX_UPLOAD_SIZE` | `26214400` | `config.js`, `transcription.js` | Backend STT audio upload limit in bytes. Voice references use `MAX_VOICE_REF_SIZE` or the smaller of the upload limit and 10 MiB. |
-| `GROQ_API_KEY` | `""` | Backend | Groq API key (LLM and optionally STT) |
-| `GROQ_API_KEY_1` … `_3` | empty | Backend | Ordered Groq LLM key slots |
+| `GROQ_API_KEY` | `""` | Backend | Unnumbered Groq key for hosted text and STT |
+| `GROQ_API_KEY_1` … `_3` | empty | Backend | Ordered Groq key slots for hosted text and STT |
 | `GEMINI_API_KEY_1` … `_3`, `GEMINI_API_KEY` | empty | Backend | Ordered Google AI Studio key slots and unnumbered fallback |
 | `GEMINI_MODEL` / `GEMINI_TIMEOUT_MS` | `gemini-flash-latest` / `60000` | Backend | Gemini model ID and per-attempt timeout |
 | `GROQ_URL` | `https://api.groq.com/openai/v1` | Backend | Groq OpenAI-compatible base URL |
 | `GROQ_MODEL` | `openai/gpt-oss-120b` | Backend | Groq LLM model |
 | `GROQ_STT_MODEL` | `whisper-large-v3-turbo` | Backend | Groq Whisper model |
 | `GROQ_TIMEOUT_MS` | `60000` | Backend | Groq request timeout |
-| `STT_PROVIDER` | `local` | Backend | `'local'` or `'groq'` (independent of hosted LLM configuration) |
+| `STT_PROVIDER` | `groq` with Groq keys, otherwise `local` | Backend | `local` selects the separate worker. `groq` uses the hosted transcription path. |
 | `STT_URL` | `http://localhost:8001` | Backend | Local STT FastAPI URL |
 | `STT_TIMEOUT_MS` | `60000` | Backend | STT request timeout |
 | `TTS_URL` | `http://localhost:8002` | Backend | Local TTS FastAPI URL |
@@ -511,4 +513,4 @@ The upgrade writes schema-version 2 JSON in the existing `missing_reviews` table
 
 The React client sends `requestId` and, for saved reviews, `revision` on every mutation. Older clients can continue legacy writes. The coordinator coalesces in-flight identical requests in one process, fingerprints persisted request IDs, and checks the SQLite revision inside the transaction. A retry has one database effect. Reused IDs with a different valid payload and stale revisions return 409. A failed model call leaves the last successful revision readable. The data wipe clears project data and both review stores. Quote and delivery text can be copied, and quote preview has a print stylesheet.
 
-Hosted text inference stays server-side. The existing Groq and Gemini credential pools skip blank and duplicate entries, rotate on credential rejection and cool down across shared quota responses. Groq’s default is `openai/gpt-oss-120b`. Execution mode, provider and model are saved with hosted review results. Production request metrics record elapsed time, workflow, provider, outcome or failure class without source text. Speech uses separate provider settings and the existing transcription endpoint. See the [setup guide](../README.md#hosted-inference) and [observed results](IMPLEMENTATION_STATUS.md).
+Hosted text inference stays server-side. The existing Groq and Gemini credential pools skip blank and duplicate entries, rotate on credential rejection and cool down individual keys by model on quota responses. Groq’s default is `openai/gpt-oss-120b`. Execution mode, provider and model are saved with hosted review results. Production request metrics record elapsed time, workflow, provider, outcome or failure class without source text. Hosted speech uses the Groq pool first and retains the existing transcription endpoint. See the [setup guide](../README.md#hosted-inference) and [observed results](IMPLEMENTATION_STATUS.md).

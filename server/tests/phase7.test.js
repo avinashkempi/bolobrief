@@ -9,8 +9,7 @@ import { z } from 'zod';
 const testDb = join(tmpdir(), `bolobrief-phase7-${Date.now()}.db`);
 process.env.DB_PATH = testDb;
 process.env.DEMO_MODE = 'on';
-process.env.GROQ_API_KEY = 'test-key';
-process.env.GROQ_URL = 'http://127.0.0.1:59999';
+process.env.GEMINI_API_KEY = 'test-key';
 process.env.STT_URL = 'http://127.0.0.1:59998';
 process.env.TTS_URL = 'http://127.0.0.1:59997';
 process.env.RATE_LIMIT_MAX = '100';
@@ -20,6 +19,7 @@ const { closeDatabase } = await import('../src/db/schema.js');
 const { createRateLimiter } = await import('../src/middleware/rateLimit.js');
 const { callLLMWithRetry } = await import('../src/services/ai-orchestrator.js');
 const { default: config } = await import('../src/utils/config.js');
+config.gemini.url = 'http://127.0.0.1:59999';
 
 let server;
 let baseUrl;
@@ -118,7 +118,7 @@ describe('Phase 7 — Security, Rate Limiting, Export & AI Failure Handling', ()
 
   it('callLLMWithRetry retries malformed/schema-invalid output and recovers on valid JSON', async () => {
     let callCount = 0;
-    const mockGroq = http.createServer((req, res) => {
+    const mockGemini = http.createServer((req, res) => {
       let raw = '';
       req.on('data', (chunk) => { raw += chunk; });
       req.on('end', () => {
@@ -128,16 +128,16 @@ describe('Phase 7 — Security, Rate Limiting, Export & AI Failure Handling', ()
           ? '{ invalid json'
           : JSON.stringify({ title: 'Recovered', count: 3 });
         res.end(JSON.stringify({
-          model: config.groq.model,
-          choices: [{ message: { role: 'assistant', content } }],
+          model: config.gemini.model,
+          candidates: [{ content: { parts: [{ text: content }] } }],
         }));
       });
     });
 
-    await new Promise((resolve) => mockGroq.listen(0, '127.0.0.1', resolve));
-    const { port } = mockGroq.address();
-    const prevUrl = config.groq.url;
-    config.groq.url = `http://127.0.0.1:${port}`;
+    await new Promise((resolve) => mockGemini.listen(0, '127.0.0.1', resolve));
+    const { port } = mockGemini.address();
+    const prevUrl = config.gemini.url;
+    config.gemini.url = `http://127.0.0.1:${port}`;
 
     try {
       const schema = z.object({ title: z.string(), count: z.number() });
@@ -149,29 +149,29 @@ describe('Phase 7 — Security, Rate Limiting, Export & AI Failure Handling', ()
       assert.deepEqual(result.parsed, { title: 'Recovered', count: 3 });
       assert.equal(callCount, 2);
     } finally {
-      config.groq.url = prevUrl;
-      await new Promise((resolve) => mockGroq.close(resolve));
+      config.gemini.url = prevUrl;
+      await new Promise((resolve) => mockGemini.close(resolve));
     }
   });
 
   it('callLLMWithRetry fails cleanly when model returns empty content twice', async () => {
     let callCount = 0;
-    const mockGroq = http.createServer((req, res) => {
+    const mockGemini = http.createServer((req, res) => {
       req.on('data', () => {});
       req.on('end', () => {
         callCount += 1;
         res.setHeader('Content-Type', 'application/json');
         res.end(JSON.stringify({
-          model: config.groq.model,
-          choices: [{ message: { role: 'assistant', content: '' } }],
+          model: config.gemini.model,
+          candidates: [{ content: { parts: [{ text: '' }] } }],
         }));
       });
     });
 
-    await new Promise((resolve) => mockGroq.listen(0, '127.0.0.1', resolve));
-    const { port } = mockGroq.address();
-    const prevUrl = config.groq.url;
-    config.groq.url = `http://127.0.0.1:${port}`;
+    await new Promise((resolve) => mockGemini.listen(0, '127.0.0.1', resolve));
+    const { port } = mockGemini.address();
+    const prevUrl = config.gemini.url;
+    config.gemini.url = `http://127.0.0.1:${port}`;
 
     try {
       const result = await callLLMWithRetry([{ role: 'user', content: 'Return JSON' }]);
@@ -179,8 +179,8 @@ describe('Phase 7 — Security, Rate Limiting, Export & AI Failure Handling', ()
       assert.ok(result.error);
       assert.ok(callCount >= 1);
     } finally {
-      config.groq.url = prevUrl;
-      await new Promise((resolve) => mockGroq.close(resolve));
+      config.gemini.url = prevUrl;
+      await new Promise((resolve) => mockGemini.close(resolve));
     }
   });
 

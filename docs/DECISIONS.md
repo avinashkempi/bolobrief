@@ -16,6 +16,12 @@ Record durable decisions here so the agent does not repeatedly revisit settled c
 
 ## Architecture & Security Decisions
 
+### DEC-017 — Split hosted API key usage by workload
+
+- **Date** 2026-12-11
+- **Decision** Use Gemini for text inference and Groq Whisper for hosted transcription. Share credential validation across consumers and track quota cooldowns per key and model. Switch only after all usable primary keys are on quota cooldown. This supersedes the provider order and quota scope in DEC-013 and the STT default in DEC-007.
+- **Consequences** Configuring both pools enables cross-provider fallback for text and recordings. Deployments with Groq keys use hosted transcription by default. Explicit local STT continues to use the local speech worker.
+
 ### DEC-015 — Typed review snapshots and approval boundaries
 
 - **Date** 2026-12-11

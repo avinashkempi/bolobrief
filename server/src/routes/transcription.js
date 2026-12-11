@@ -47,7 +47,7 @@ async function handleTranscribe(req, res, next) {
       });
     }
 
-    const result = await sttClient.transcribe(filePath, language);
+    const result = await sttClient.transcribe(filePath, language, req.file.mimetype);
     if (!result.success) {
       return res.status(502).json({
         error: {
