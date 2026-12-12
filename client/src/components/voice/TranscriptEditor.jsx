@@ -13,7 +13,7 @@ export function TranscriptEditor({
   loading = false,
 }) {
   return (
-    <div className="relative overflow-hidden bg-elevated border border-subtle rounded-sm p-5 space-y-4 animate-fade-in">
+    <div className="panel relative p-5 space-y-4 animate-fade-in">
       {loading && (
         <div className="absolute top-0 inset-x-0 h-[2px] bg-subtle overflow-hidden">
           <div className="w-1/2 h-full bg-accent api-beam" />
@@ -26,7 +26,7 @@ export function TranscriptEditor({
             TRANSCRIPT
           </span>
           {language && <Badge color="accent" dot>{language}</Badge>}
-          {isDemo && <Badge color="amber">DEMO SAMPLE</Badge>}
+          {isDemo && <Badge color="amber">Sample transcript</Badge>}
         </div>
         <span className="font-mono text-[11px] text-ink-muted">
           Verify domain terms before extraction
@@ -34,11 +34,13 @@ export function TranscriptEditor({
       </div>
 
       <textarea
+        aria-label="Request or transcript"
         rows={6}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder="Type or edit the client requirements here..."
-        className="w-full rounded-sm border border-subtle bg-canvas p-3.5 text-sm text-ink-primary placeholder:text-ink-muted leading-relaxed focus:outline-none focus:border-accent focus:bg-elevated transition-colors"
+        disabled={loading}
+        className="workspace-field"
       />
 
       <div className="flex flex-wrap items-center justify-between gap-3 pt-1">

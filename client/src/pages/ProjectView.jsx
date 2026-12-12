@@ -8,7 +8,7 @@ import { generateScope } from '../api/scope.js'
 import { getInvestigations, runInvestigation } from '../api/feasibility.js'
 import { StatusBadge } from '../components/project/StatusBadge.jsx'
 import { Badge } from '../components/common/Badge.jsx'
-import { Button } from '../components/common/Button.jsx'
+import { Button, ButtonLink } from '../components/common/Button.jsx'
 import { Card } from '../components/common/Card.jsx'
 import { LoadingSpinner } from '../components/common/LoadingSpinner.jsx'
 import { ConversationView } from '../components/conversation/ConversationView.jsx'
@@ -17,7 +17,7 @@ import { ChangeRequestCard } from '../components/changes/ChangeRequestCard.jsx'
 
 export default function ProjectView() {
   const { id } = useParams()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams] = useSearchParams()
   const navigate = useNavigate()
 
   const activeTab = searchParams.get('tab') || 'overview'
@@ -185,7 +185,7 @@ export default function ProjectView() {
               <Button size="sm" variant="secondary" onClick={() => setEditingReqId(null)} disabled={savingReq}>
                 <X className="w-3.5 h-3.5" /> Cancel
               </Button>
-              <Button size="sm" variant="success" onClick={() => handleSaveReq(r.id)} disabled={savingReq || !editDraft.description.trim()}>
+              <Button size="sm" onClick={() => handleSaveReq(r.id)} disabled={savingReq || !editDraft.description.trim()}>
                 <Check className="w-3.5 h-3.5" /> Save
               </Button>
             </div>
@@ -286,13 +286,13 @@ export default function ProjectView() {
 
   return (
     <div className="space-y-6 animate-fade-in">
-      <div className="flex flex-wrap items-end justify-between gap-4 pb-5 border-b border-subtle">
+      <header className="flex flex-wrap items-end justify-between gap-4 pb-5 border-b border-subtle">
         <div className="space-y-2">
           <Link to="/projects" className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-wider text-ink-muted hover:text-ink-primary">
             <ArrowLeft className="w-3.5 h-3.5" /> All Projects
           </Link>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="font-editorial text-4xl text-ink-primary">{project?.name}</h1>
+            <h1 className="page-title">{project?.name}</h1>
             <StatusBadge status={project?.status} />
             {hasDemoContent && <Badge color="amber">Includes demo content</Badge>}
             <Badge color="slate">{project?.language}</Badge>
@@ -300,29 +300,22 @@ export default function ProjectView() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" onClick={handleExportProject} disabled={exporting} aria-label="Export project JSON">
-            <Download className="w-4 h-4" /> {exporting ? 'Exporting...' : 'Export JSON'}
+          <Button variant="ghost" onClick={handleExportProject} disabled={exporting} aria-label="Export project JSON">
+            <Download className="w-4 h-4" /> {exporting ? 'Exporting…' : 'Export JSON'}
           </Button>
-          {latestScope ? (
-            <Link to={`/projects/${id}/scope`}>
-              <Button variant="secondary">
-                <FileText className="w-4 h-4" /> View Scope (v{latestScope.version})
-              </Button>
-            </Link>
-          ) : (
-            <Button variant="accent" onClick={handleGenerateScope} disabled={generatingScope || messages.length === 0}>
-              <FileText className="w-4 h-4" /> {generatingScope ? 'Generating...' : 'Generate Scope'}
+          {latestScope && <ButtonLink to={`/projects/${id}/scope`} variant={latestScope.status === 'approved' ? 'secondary' : 'primary'}>
+            <FileText className="w-4 h-4" /> {latestScope.status === 'approved' ? `View Scope (v${latestScope.version})` : 'Review & Approve Scope'}
+          </ButtonLink>}
+          {!latestScope && (messages.length > 0
+            ? <Button onClick={handleGenerateScope} disabled={generatingScope}>
+              <FileText className="w-4 h-4" /> {generatingScope ? 'Generating…' : 'Generate Scope'}
             </Button>
-          )}
-          {approvedScope && (
-            <Link to={`/projects/${id}/changes/new`}>
-              <Button variant="accent">
-                <Plus className="w-4 h-4" /> New Client Request
-              </Button>
-            </Link>
-          )}
+            : activeTab !== 'conversation' && <ButtonLink to="?tab=conversation"><MessageSquare className="w-4 h-4" /> Open Clarification Chat</ButtonLink>)}
+          {approvedScope && <ButtonLink to={`/projects/${id}/changes/new`} variant={latestScope?.status === 'approved' ? 'primary' : 'secondary'}>
+            <Plus className="w-4 h-4" /> New Client Request
+          </ButtonLink>}
         </div>
-      </div>
+      </header>
 
       {error && <p role="alert" className="text-sm text-[var(--status-danger)]">{error}</p>}
 
@@ -332,36 +325,24 @@ export default function ProjectView() {
         </Card>
       )}
 
-      {/* Architectural Underline Tabs */}
-      <div className="flex items-center gap-6 border-b border-subtle overflow-x-auto">
-        {tabs.map((tab) => {
-          const Icon = tab.icon
-          const active = activeTab === tab.id
+      <nav aria-label="Project sections" className="panel panel-muted flex flex-wrap gap-1 p-1.5">
+        {tabs.map(({ id: tabId, label, icon: Icon }) => {
+          const active = activeTab === tabId
           return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setSearchParams({ tab: tab.id })}
-              className={`inline-flex items-center gap-2 pb-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap cursor-pointer -mb-px ${
-                active
-                  ? 'border-accent text-ink-primary'
-                  : 'border-transparent text-ink-muted hover:text-ink-primary'
-              }`}
-            >
-              <Icon className={`w-4 h-4 ${active ? 'text-accent' : 'text-ink-muted'}`} />
-              <span>{tab.label}</span>
-            </button>
+            <Link key={tabId} to={`?tab=${tabId}`} aria-current={active ? 'page' : undefined}
+              className={`selectable-row tactile-press inline-flex items-center gap-2 rounded-sm px-3 py-2 text-sm font-semibold ${active ? 'text-ink-primary' : 'text-ink-muted hover:bg-elevated hover:text-ink-primary'}`}>
+              <Icon className="size-4 shrink-0" aria-hidden="true" />
+              {label}
+            </Link>
           )
         })}
-      </div>
+      </nav>
 
       {activeTab === 'overview' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <Card className="lg:col-span-2 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-subtle">
-              <h3 className="font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-primary">
-                Extracted Requirements ({requirements.length})
-              </h3>
+              <h2 className="section-title">Extracted requirements <span className="ml-1 font-mono text-base font-semibold tabular-nums">{requirements.length}</span></h2>
               {requirements.length > 0 && (
                 <button
                   type="button"
@@ -413,32 +394,12 @@ export default function ProjectView() {
             )}
           </Card>
 
-          <Card className="space-y-4 bg-surface/60 h-fit">
-            <h3 className="font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-primary">
-              Next Recommended Step
-            </h3>
-            {!latestScope ? (
-              <div className="space-y-4 text-sm text-ink-muted">
-                <p>Continue clarifying requirements with Spot the Gap, then generate your formal Project Scope Agreement.</p>
-                <Button variant="primary" className="w-full" onClick={() => setSearchParams({ tab: 'conversation' })}>
-                  Open Clarification Chat
-                </Button>
-              </div>
-            ) : latestScope.status !== 'approved' ? (
-              <div className="space-y-4 text-sm text-ink-muted">
-                <p>Your draft scope (v{latestScope.version}) is ready for review. Approve it to lock your immutable baseline.</p>
-                <Link to={`/projects/${id}/scope`} className="block">
-                  <Button variant="accent" className="w-full">Review &amp; Approve Scope</Button>
-                </Link>
-              </div>
-            ) : (
-              <div className="space-y-4 text-sm text-ink-muted">
-                <p>Scope baseline v{latestScope.version} is locked. Record any new client ask here to detect scope creep.</p>
-                <Link to={`/projects/${id}/changes/new`} className="block">
-                  <Button variant="accent" className="w-full">Check New Client Request</Button>
-                </Link>
-              </div>
-            )}
+          <Card className="panel-muted space-y-3 h-fit">
+            <h3 className="section-title">Project status</h3>
+            <StatusBadge status={project?.status} />
+            {!latestScope ? <p className="text-sm text-ink-muted">Clarify requirements before creating a scope agreement.</p>
+              : latestScope.status !== 'approved' ? <p className="text-sm text-ink-muted">Scope v{latestScope.version} is ready for your review.</p>
+                : <p className="text-sm text-ink-muted">Scope v{latestScope.version} is locked. Use it to evaluate new client requests.</p>}
           </Card>
         </div>
       )}
@@ -481,9 +442,7 @@ export default function ProjectView() {
                 </span>
                 <p className="text-sm text-ink-muted max-w-2xl">{latestScope.content?.project_overview}</p>
               </div>
-              <Link to={`/projects/${id}/scope`} className="shrink-0">
-                <Button>Open Full Scope Editor</Button>
-              </Link>
+              <ButtonLink to={`/projects/${id}/scope`} variant="secondary" className="shrink-0">Open Full Scope Editor</ButtonLink>
             </div>
           ) : (
             <div className="text-center py-8 space-y-3">
@@ -502,11 +461,9 @@ export default function ProjectView() {
             <h3 className="font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-primary">
               Client Change Requests
             </h3>
-            <Link to={`/projects/${id}/changes/new`}>
-              <Button variant="accent" size="sm">
-                <Plus className="w-3.5 h-3.5" /> New Client Request
-              </Button>
-            </Link>
+            <ButtonLink to={`/projects/${id}/changes/new`} variant="secondary" size="sm">
+              <Plus className="w-3.5 h-3.5" /> New Client Request
+            </ButtonLink>
           </div>
           {change_requests.length === 0 ? (
             <Card className="text-center py-8 text-sm text-ink-muted">

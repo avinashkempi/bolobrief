@@ -58,18 +58,18 @@ export default function NewProject() {
     <div className="max-w-3xl space-y-7 animate-fade-in">
       <Link to="/" className="inline-flex items-center gap-2 text-sm text-ink-muted hover:text-ink-primary"><ArrowLeft size={15} /> All tasks</Link>
       <header className="border-b border-subtle pb-5">
-        <h1 className="font-editorial text-5xl">Review a client brief</h1>
+        <h1 className="page-title">Review a client brief</h1>
         <p className="text-sm text-ink-muted mt-2">Capture what the client asked for and clarify what still needs a decision.</p>
         <Link to="/projects" className="inline-flex items-center gap-2 text-sm underline underline-offset-4 mt-3">
           Check a change on an existing project <ArrowRight size={14} />
         </Link>
       </header>
-      <form onSubmit={submit} className="space-y-5">
+      <form onSubmit={submit} className="panel space-y-5 p-4 sm:p-6">
         <label className="block text-sm font-medium">Project title <span className="text-ink-muted font-normal">(optional)</span>
           <input className="workspace-field mt-2" value={name} disabled={busy || Boolean(projectId.current)} onChange={(e) => setName(e.target.value)} />
         </label>
-        <div className="flex justify-between items-center gap-3">
-          <h2 className="font-editorial text-2xl">What did the client ask for?</h2>
+        <div className="flex flex-wrap justify-between items-center gap-3">
+          <h2 className="section-title">What did the client ask for?</h2>
           <LanguageSelector value={language} onChange={setLanguage} />
         </div>
         {!busy && <VoiceCapture voice={voice} label="Record the client brief" />}

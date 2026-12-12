@@ -1,6 +1,14 @@
 # Spot the Gap — implementation status
 
-**Updated 2026-12-11.** Spot the Gap serves five homepage actions through the existing React, Express, SQLite and speech-service stack.
+**Updated 2026-12-12.** Spot the Gap serves five homepage actions through the existing React, Express, SQLite and speech-service stack.
+
+### UI hierarchy and state visibility
+
+- The React home groups tasks, recent reviews, and client projects on distinct surfaces. Shared typography, status badges, buttons, and fields use the existing paper and obsidian theme tokens.
+- The review workspace shows the outcome and open findings up front. Selecting a finding opens its evidence and answer form beside the list on desktop and inline on phones. Quote subtotals and delivery discrepancies have dedicated summaries. Intake screens keep typed input and editable sample transcripts visible alongside recording.
+- Project navigation identifies the current section. The scope ledger marks the version in view and keeps historical versions read-only while retaining their exports and stakeholder snapshots. Existing project IDs, review IDs, and stakeholder links continue through the established API routes.
+- Verified with **42/42** Express tests, **6/6** client tests, the Vite production build, and the Chrome walkthrough on 1440 px desktop and 390 px mobile in both themes. Chrome checked finding selection and answer focus, review saves and reopen, corrected Hindi–English sample text, quote PDF generation, typed change intake, the superseded scope ledger entry, a stakeholder link to v1, and a saved legacy bathroom draft. Desktop and phone screenshots were inspected.
+- The walkthrough used disposable SQLite data and simulated microphone input. Live speech and a physical microphone remain outside this run. The next release check involving speech is live provider and hardware verification.
 
 ### Hosted API key routing
 

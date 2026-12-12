@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Badge } from '../common/Badge.jsx'
 import { Button } from '../common/Button.jsx'
 import { listProjects } from '../../api/projects.js'
 import { getScopeVersions } from '../../api/scope.js'
@@ -100,11 +101,23 @@ export function QuoteEditor({ review, busy, save, makeId }) {
     catch { setCopyStatus('Select and copy the text from the preview.') }
   }
 
-  return <section className="space-y-4 border-t border-subtle pt-5">
+  return <section className="panel space-y-5 p-4 sm:p-6">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <h2 className="font-editorial text-3xl">Quote</h2>
-      {output.ready && <span className="text-sm text-[var(--status-success)]">Ready to send</span>}
+      <h2 className="section-title">Quote</h2>
+      <Badge color={output.ready ? 'emerald' : 'slate'} dot>{output.ready ? 'Ready to send' : 'Draft quote'}</Badge>
     </div>
+    {output.totals.length > 0 && <dl className="panel panel-muted divide-y divide-subtle">
+      {output.totals.map(({ currency, period, amountMinor, lineIds }) => (
+        <div key={`${currency}:${period}`} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+          <dt className="text-sm font-semibold">
+            {period ? `Recurring subtotal per ${period}` : 'One-time subtotal'}
+            <span className="block text-xs font-normal text-ink-muted">{currency} · {lineIds.length} {lineIds.length === 1 ? 'line' : 'lines'}</span>
+          </dt>
+          <dd className="font-mono text-xl font-semibold tabular-nums">{money(amountMinor, currency)}</dd>
+        </div>
+      ))}
+    </dl>}
+    {linesChanged && <p className="text-sm text-ink-muted">Saved totals update after you recalculate the quote.</p>}
     <div className="review-fields">
       {Object.entries(quoteFields).map(([key, label]) =>
         <TextField key={key} label={label} value={fields[key] ?? output.fields[key]} maxLength={4000}
@@ -115,7 +128,7 @@ export function QuoteEditor({ review, busy, save, makeId }) {
       {lines.map((line, index) => {
         const update = (patch) => changeLines(lines.map((entry) => entry.id === line.id ? { ...entry, ...patch, ...('confirmed' in patch ? {} : { evidence: [], confirmed: false }) } : entry))
         return <fieldset key={line.id} disabled={busy} className="border border-subtle p-3 rounded-sm">
-          <legend className="px-1 text-sm">Price line {index + 1}</legend>
+          <legend className="px-1 text-sm font-semibold">Price line {index + 1}</legend>
           <div className="review-fields">
             <Field label="Deliverable or charge" value={line.description} maxLength={400} onChange={value(update, 'description')} />
             <Field label="Currency" value={line.currency} onChange={value(update, 'currency')}>
@@ -132,18 +145,13 @@ export function QuoteEditor({ review, busy, save, makeId }) {
           </div>
           <div className="mt-3 flex flex-wrap justify-between items-center gap-2 text-sm">
             <label><input type="checkbox" checked={line.confirmed} onChange={(event) => update({ confirmed: event.target.checked })} /> Confirm pricing</label>
+            <Badge color={line.confirmed ? 'emerald' : 'slate'} dot>{line.confirmed ? 'Confirmed' : 'Unconfirmed'}</Badge>
             <span className="font-mono">{linesChanged ? 'Recalculate to update' : money(line.amountMinor, line.currency)}</span>
             <Button variant="ghost" size="sm" onClick={() => changeLines(lines.filter(({ id }) => id !== line.id))}>Remove line</Button>
           </div>
         </fieldset>
       })}
       <Button variant="secondary" disabled={busy || lines.length >= 30} onClick={() => changeLines([...lines, blankLine(makeId())])}>Add price line</Button>
-      {output.totals.length > 0 && <dl className="border-y border-subtle divide-y divide-subtle">
-        {output.totals.map(({ currency, period, amountMinor, lineIds }) => <div key={`${currency}:${period}`} className="py-2 flex flex-wrap justify-between gap-2 text-sm">
-          <dt>{period ? `Recurring subtotal per ${period}` : 'One-time subtotal'} · {currency} · {lineIds.length} {lineIds.length === 1 ? 'line' : 'lines'}</dt>
-          <dd className="font-mono">{money(amountMinor, currency)}</dd>
-        </div>)}
-      </dl>}
     </div>
     <BaselinePicker selected={baseline} onChange={setBaseline} />
     <div className="flex flex-wrap gap-2">
@@ -175,8 +183,24 @@ export function DeliveryEditor({ review, busy, apply, makeId }) {
     [ordered, received, damaged].every((value) => value === null || (Number.isInteger(value) && value >= 0 && value <= 999999999999)) &&
     [orderPack, receivedPack].every((value) => value === null || (Number.isInteger(value) && value >= 1 && value <= 1000)))
   const enterNumber = (update, key) => (event) => update({ [key]: event.target.value === '' ? null : Number(event.target.value) })
-  return <section className="space-y-3 border-t border-subtle pt-5">
-    <h2 className="font-editorial text-3xl">Match delivery lines</h2>
+  return <section className="panel space-y-4 p-4 sm:p-6">
+    <h2 className="section-title">Match delivery lines</h2>
+    {review?.output?.rows?.length > 0 && (
+      <ul aria-label="Delivery reconciliation" className="panel panel-muted divide-y divide-subtle">
+        {review.output.rows.map(({ id, item, unit, shortage, excess, damaged, undamaged }, index) => (
+          <li key={id || index} className="px-4 py-3">
+            <p className="font-semibold wrap-anywhere">{item}</p>
+            {shortage == null ? <Badge color="amber" className="mt-1.5">Awaiting confirmed counts or units</Badge>
+              : <p className="mt-1.5 text-sm text-ink-muted wrap-anywhere">
+                <strong className={shortage ? 'text-[var(--status-warning)]' : undefined}>{shortage} short</strong>{' · '}
+                <strong className={excess ? 'text-ink-primary' : undefined}>{excess} excess</strong>{' · '}
+                <strong className={damaged ? 'text-[var(--status-warning)]' : undefined}>{damaged ?? 'Unknown'} damaged</strong>{' · '}
+                <strong className="text-ink-primary">{undamaged ?? 'Unknown'} undamaged</strong> ({unit})
+              </p>}
+          </li>
+        ))}
+      </ul>
+    )}
     {rows.map((row, index) => {
       const update = (patch) => reset(rows.map((entry) => entry.id === row.id ? { ...row, ...patch } : entry))
       return <fieldset key={row.id} disabled={busy} className="border border-subtle rounded-sm p-3">
@@ -203,13 +227,6 @@ export function DeliveryEditor({ review, busy, apply, makeId }) {
       <label className="block text-sm"><input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} /> Confirm the matches, counts and units</label>
       <Button disabled={busy || !valid} onClick={() => apply({ delivery: { rows }, confirmed })}>{confirmed ? 'Reconcile delivery' : 'Save rows for review'}</Button>
     </div>}
-    {review?.output?.rows?.length > 0 && <ul aria-label="Delivery reconciliation" className="border-y border-subtle divide-y divide-subtle">
-      {review.output.rows.map(({ id, item, unit, shortage, excess, damaged, undamaged }, index) => <li key={id || index} className="py-3 text-sm">
-        <strong>{item}</strong>
-        <p>{shortage == null ? 'Awaiting confirmed counts or units' :
-          `${shortage} short · ${excess} excess · ${damaged ?? 'Unknown'} damaged · ${undamaged ?? 'Unknown'} undamaged (${unit})`}</p>
-      </li>)}
-    </ul>}
   </section>
 }
 
@@ -218,7 +235,8 @@ export function OutputEditor({ review, busy, save }) {
     : { activity: 'Reteaching activity', followUpQuestion: 'Check for understanding' }
   const [edits, setEdits] = useState({})
   const output = review.output || review.details || {}
-  return <section className="border-t border-subtle pt-5 space-y-3">
+  return <section className="panel space-y-3 p-4 sm:p-6">
+    <h2 className="section-title">{review.workflowId === 'supplier-delivery' ? 'Delivery reports' : 'Lesson plan'}</h2>
     {output.objective && <p className="text-sm"><strong>Lesson objective</strong> · {output.objective}</p>}
     {Object.entries(keys).map(([key, label]) => <TextField key={key} label={label} maxLength={16000}
       value={edits[key] ?? review.edits?.[key] ?? (key === 'supplierMessage' && review.draftEdited ? review.draft : output[key]) ?? ''}
@@ -234,7 +252,7 @@ export function InterviewCase({ descriptor, review, busy, start, save }) {
   const history = review?.output?.history || []
   if (!scenario) return <p role="status">Loading fictional case…</p>
   return <section className="space-y-4">
-    <h2 className="font-editorial text-3xl">{scenario.title}</h2>
+    <h2 className="section-title">{scenario.title}</h2>
     <div className="grid sm:grid-cols-2 gap-px border border-subtle bg-surface">
       {scenario.accounts.map(({ sourceId, speaker, reference, interviewedAt, eventTime, text }) => <article key={sourceId} className="bg-elevated p-4 space-y-2 min-w-0">
         <p className="text-sm text-ink-muted">{reference}</p>
@@ -249,7 +267,7 @@ export function InterviewCase({ descriptor, review, busy, start, save }) {
     {!link ? <Button disabled={busy} onClick={start}>Start fictional review</Button> : <>
       <h3 className="font-semibold">Possible departure and call connection</h3>
       <p className="text-sm">{link.question}</p>
-      <p className="text-sm">Current decision · <strong className="capitalize">{link.decision}</strong></p>
+      <p className="flex items-center gap-2 text-sm">Current decision <Badge dot color={link.decision === 'confirmed' ? 'emerald' : link.decision === 'rejected' ? 'rose' : 'amber'} className="capitalize">{link.decision}</Badge></p>
       <div className="max-w-sm"><Field label="Reviewer name (optional)" value={actor} maxLength={80} onChange={(event) => setActor(event.target.value)} /></div>
       <div className="flex flex-wrap gap-2">
         {Object.entries({ confirmed: 'Confirm link', rejected: 'Reject link', open: 'Leave open' }).map(([decision, label]) =>

@@ -86,20 +86,70 @@ async function reopen(phrase) {
 async function layout() {
   await check('document.documentElement.scrollWidth <= innerWidth')
 }
+async function screenshot(name) {
+  if (!process.env.SPOT_SMOKE_ARTIFACTS) return
+  await pause(250)
+  const { data } = await send('Page.captureScreenshot', { format: 'png' })
+  await writeFile(join(process.env.SPOT_SMOKE_ARTIFACTS, `${name}.png`), Buffer.from(data, 'base64'))
+}
+
+async function post(path, body) {
+  const response = await fetch(new URL(`api/${path}`, url), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  const data = await response.json()
+  assert.ok(response.ok, `${path}: ${response.status} ${JSON.stringify(data)}`)
+  return data
+}
+
+async function projectFixture() {
+  const { project } = await post('projects', { name: 'Inventory reconciliation brief', language: 'en-IN' })
+  const path = `projects/${project.id}`
+  const { scope } = await post(`${path}/scope/generate`)
+  await post(`${path}/scope/approve`)
+  const { link } = await post(`${path}/review-links`, { scope_version_id: scope.id, expires_in_hours: 24 })
+  await post(`${path}/scope/generate`)
+  await post(`${path}/scope/approve`)
+  await post(`${path}/scope/generate`)
+  return { path, token: link.token }
+}
+
 try {
   await send('Page.enable')
   await send('Runtime.enable')
-  for (const mobile of [false, true]) {
+  const project = await projectFixture()
+  for (const [mobile, dark] of [[false, false], [true, true], [false, true], [true, false]]) {
+    const viewport = `${mobile ? 'mobile' : 'desktop'}-${dark ? 'dark' : 'light'}`
     await send('Emulation.setDeviceMetricsOverride', { width: mobile ? 390 : 1440, height: mobile ? 844 : 1000, deviceScaleFactor: 1, mobile })
     await go()
-    await js(`localStorage.setItem('bolobrief_theme', '${mobile ? 'dark' : 'light'}')`)
-    await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: mobile ? 'dark' : 'light' }] })
-    await homepage('Prepare or check a quote')
-    await check(`document.documentElement.classList.contains('dark') === ${mobile}`)
+    await js(`localStorage.setItem('bolobrief_theme', '${dark ? 'dark' : 'light'}')`)
+    await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: dark ? 'dark' : 'light' }] })
+    await go()
+    await includes('Choose a task')
+    await layout()
+    await screenshot(`home-${viewport}`)
+    await click('main a', 'Prepare or check a quote')
+    await check(`document.documentElement.classList.contains('dark') === ${dark}`)
+    await waitFor("document.querySelector('form button[type=submit]')?.disabled === true")
     await fill(main, 'Two maintenance visits at ₹4,500 each. Client supplies parts.')
     await press('Review material')
     await includes('₹9,000')
-    await click('main li button', 'Answer this finding')
+    const selectedFinding = '.finding-list button[aria-expanded=true]'
+    await waitFor(`Boolean(document.querySelector('${selectedFinding}'))`)
+    await check(`(() => {
+      const button = document.querySelector('${selectedFinding}')
+      const bounds = button.getBoundingClientRect()
+      const evidence = document.getElementById(button.getAttribute('aria-controls')).getBoundingClientRect()
+      return ${mobile} ? evidence.top > bounds.bottom : evidence.left > bounds.right
+    })()`)
+    await screenshot(`finding-${viewport}`)
+    await click('.finding-list > li > button', 'Exclusions')
+    await check("document.querySelector('.finding-list button[aria-expanded=true]').textContent.includes('Exclusions')")
+    await click('.finding-list > li > button', 'Travel')
+    await click('.finding-detail:not([hidden]) button', 'Answer this finding')
+    await check("document.activeElement.matches('.finding-detail textarea')")
     await fill(main, 'Travel is included.')
     await press('Update review')
     await press('Preview quote')
@@ -108,9 +158,8 @@ try {
     const print = await send('Page.printToPDF', { preferCSSPageSize: true })
     assert.ok(Buffer.from(print.data, 'base64').subarray(0, 4).equals(Buffer.from('%PDF')))
     if (process.env.SPOT_SMOKE_ARTIFACTS) {
-      await writeFile(join(process.env.SPOT_SMOKE_ARTIFACTS, `quote-${mobile ? 'mobile' : 'desktop'}.pdf`), Buffer.from(print.data, 'base64'))
-      const screenshot = await send('Page.captureScreenshot', { format: 'png' })
-      await writeFile(join(process.env.SPOT_SMOKE_ARTIFACTS, `quote-${mobile ? 'mobile' : 'desktop'}.png`), Buffer.from(screenshot.data, 'base64'))
+      await writeFile(join(process.env.SPOT_SMOKE_ARTIFACTS, `quote-${viewport}.pdf`), Buffer.from(print.data, 'base64'))
+      await screenshot(`quote-${viewport}`)
     }
     await layout()
     await reopen('₹9,000')
@@ -209,7 +258,43 @@ try {
     await includes('Measured areas and units')
     if (mobile) await includes('Includes a sample transcript')
     console.log(mobile ? 'Mobile General, Auto, sample audio' : 'Desktop General, Auto, keyboard and no microphone')
+
+    await go(`${project.path}?tab=scope`)
+    await waitFor(`document.querySelector('nav[aria-label="Project sections"] a[aria-current]')?.innerText === 'Scope (3)'`)
+    await layout()
+    await click('main a', 'Review & Approve Scope')
+    await includes('v3 · Viewing')
+    await screenshot(`scope-${viewport}`)
+    await press('v1')
+    await includes('v1 · Viewing')
+    await includes('Read-only history')
+    await includes('v1 · SUPERSEDED')
+    await check("[...document.querySelectorAll('main button')].every(button => !button.innerText.includes('Approve Baseline'))")
+    await check("!document.querySelector('main textarea')")
+    await layout()
+    await go(`review/${project.token}`)
+    await includes('Scope v1')
+    await includes('Read-Only Snapshot')
+    await layout()
+    await go(`${project.path}/changes/new`)
+    await includes('Capture the new request')
+    await press('Type the new request')
+    await waitFor(`Boolean(document.querySelector('textarea[aria-label="Request or transcript"]'))`)
+    await layout()
+    console.log(`${viewport} project sections, scope history, stakeholder snapshot and typed change intake`)
   }
+
+  await go('workflows/renovation-quote/new')
+  await press('Load demo site notes')
+  await includes('Demo site notes.')
+  await press('Confirm notes and check quote')
+  await includes('Demo review')
+  await fill('textarea[aria-label="Editable renovation draft"]', 'Confirm tile quantities before ordering.')
+  await press('Save draft')
+  await reopen('Demo review')
+  await waitFor(`document.querySelector('textarea[aria-label="Editable renovation draft"]')?.value === 'Confirm tile quantities before ordering.'`)
+  console.log('Legacy bathroom sample draft saved and reopened')
+
   assert.deepEqual(exceptions, [])
 } finally {
   socket.close()

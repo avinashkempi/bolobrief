@@ -12,6 +12,7 @@ export function MicrophoneButton({
   onStart,
   onStop,
   idleLabel = 'Tap to speak your client requirements',
+  inline = false,
   size = 'lg', // 'md' | 'lg'
 }) {
   const isLg = size === 'lg'
@@ -24,7 +25,7 @@ export function MicrophoneButton({
   }
 
   return (
-    <div className="flex flex-col items-center gap-4">
+    <div className={inline ? 'flex items-center gap-3' : 'flex flex-col items-center gap-4'}>
       <div className="relative flex items-center justify-center">
         {state === 'recording' && (
           <span
@@ -40,7 +41,8 @@ export function MicrophoneButton({
             ? 'bg-[var(--status-danger)] text-accent-fg border-[var(--status-danger)]'
             : state === 'processing'
               ? 'bg-surface text-ink-muted border-strong cursor-wait'
-              : 'bg-accent text-accent-fg border-accent hover:bg-accent-hover hover:border-accent-hover'
+              : inline ? 'bg-elevated text-ink-primary border-strong hover:bg-surface'
+                : 'bg-accent text-accent-fg border-accent hover:bg-accent-hover hover:border-accent-hover'
             }`}
           aria-label={
             state === 'recording'
@@ -62,20 +64,20 @@ export function MicrophoneButton({
         </button>
       </div>
 
-      {isLg && (
-        <div className="text-center space-y-2">
+      {(isLg || inline) && (
+        <div className={inline ? 'space-y-1 text-left' : 'space-y-2 text-center'}>
           {state === 'idle' && (
-            <p className="text-sm font-medium text-ink-muted">{idleLabel}</p>
+            <p className="text-sm font-medium">{idleLabel}</p>
           )}
           {state === 'recording' && (
             <div className="inline-flex items-center gap-2.5 px-3 py-1 rounded-sm bg-elevated border border-[var(--status-danger)]/40 font-mono text-xs text-ink-primary">
               <span className="w-2 h-2 rounded-full bg-[var(--status-danger)] animate-pulse" />
               <span className="font-semibold tabular-nums">REC {formatDuration(duration)}</span>
-              <span className="text-ink-muted">· TAP TO STOP</span>
+              <span className="text-ink-muted">· Stop recording</span>
             </div>
           )}
           {state === 'processing' && (
-            <div className="flex flex-col items-center gap-2">
+            <div role="status" className={inline ? 'space-y-2' : 'flex flex-col items-center gap-2'}>
               <p className="font-mono text-xs uppercase tracking-widest text-ink-muted">
                 Transcribing Audio...
               </p>

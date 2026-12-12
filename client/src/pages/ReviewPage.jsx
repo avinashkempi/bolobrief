@@ -77,20 +77,20 @@ export default function ReviewPage() {
           <p className="font-mono text-[11px] uppercase tracking-widest text-ink-muted">
             READ-ONLY STAKEHOLDER REVIEW
           </p>
-          <h1 className="font-editorial text-4xl text-ink-primary mt-1">{project?.name}</h1>
+          <h1 className="page-title mt-1">{project?.name}</h1>
           <p className="font-mono text-xs text-ink-muted mt-1">
             Scope v{scope?.version} ({scope?.status?.toUpperCase()}) · Expires {new Date(expiresAt).toLocaleString()}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           {Boolean(scope?.demo) && <Badge color="amber">Demo content</Badge>}
-          <Badge color="emerald" dot><Lock className="w-3 h-3" /> Read-Only Snapshot</Badge>
+          <Badge><Lock className="w-3 h-3" /> Read-Only Snapshot</Badge>
         </div>
       </div>
 
       <Card className="space-y-4">
-        <h2 className="font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-muted">
-          Project Overview
+        <h2 className="section-title">
+          Project overview
         </h2>
         <p className="text-sm text-ink-primary leading-relaxed">{content.project_overview}</p>
 
@@ -112,14 +112,14 @@ export default function ReviewPage() {
           </div>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-subtle text-sm">
+        <div className="panel panel-muted grid grid-cols-1 sm:grid-cols-2 gap-4 p-3 text-sm">
           <div>
             <span className="font-mono text-[10px] uppercase tracking-widest text-ink-muted">Budget</span>
-            <p className="font-semibold text-ink-primary mt-0.5">{content.budget?.total || 'Not specified'}</p>
+            <p className="font-mono font-semibold text-base text-ink-primary mt-0.5">{content.budget?.total || 'Not specified'}</p>
           </div>
           <div>
             <span className="font-mono text-[10px] uppercase tracking-widest text-ink-muted">Timeline</span>
-            <p className="font-semibold text-ink-primary mt-0.5">
+            <p className="font-mono font-semibold text-base text-ink-primary mt-0.5">
               {content.timeline?.total_weeks ? `${content.timeline.total_weeks} weeks` : 'Not specified'}
             </p>
           </div>
@@ -127,8 +127,8 @@ export default function ReviewPage() {
       </Card>
 
       <Card className="space-y-4">
-        <h2 className="font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-primary">
-          Submit Review Feedback
+        <h2 className="section-title">
+          Submit feedback
         </h2>
         {error && <p className="text-xs text-[var(--status-danger)]">{error}</p>}
         {submittedMsg && <p className="text-xs text-[var(--status-success)]">{submittedMsg}</p>}

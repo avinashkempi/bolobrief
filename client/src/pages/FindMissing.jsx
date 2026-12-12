@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, ChevronDown, Plus } from 'lucide-react'
 import { getFictionalCase, getMissingReview, listMissingReviews, listMissingWorkflows, runMissingReview } from '../api/workflows.js'
 import { Badge } from '../components/common/Badge.jsx'
@@ -81,10 +81,10 @@ function ReferenceFields({ references, types, setReferences, confirmed, setConfi
 }
 
 function ReviewResult({ review, workflows, onChoose, onAnswer, busy, answer, answerForm }) {
-  const [inspectedId, setInspectedId] = useState(null)
+  const [inspectedId, setInspectedId] = useState()
   if (!review) return null
   const { details, findings, limits, mismatch, outcome, sources } = review
-  const activeFinding = findings?.find(({ id }) => id === inspectedId) || findings?.[0]
+  const activeFinding = inspectedId === null ? null : findings?.find(({ id }) => id === inspectedId) || findings?.[0]
   const editor = { 'project-quote': 'Edit quote', 'supplier-delivery': 'Delivery rows and reports', 'lesson-learning-gap': 'Edit lesson plan' }[review.workflowId]
   const sourceName = (id) => {
     const index = sources.findIndex(({ sourceId }) => sourceId === id)
@@ -96,11 +96,9 @@ function ReviewResult({ review, workflows, onChoose, onAnswer, busy, answer, ans
       <header className="flex flex-wrap items-start justify-between gap-4 border-b border-subtle pb-4">
         <div className="min-w-0 space-y-2">
           <h2 id="review-result" className="section-title">{reviewOutcomeLabel(outcome)}</h2>
-          {review.workflowId && <p className="text-sm font-semibold">
-            {workflowTitle(workflows, review.workflowId)}{review.selection === 'auto' ? ' · Matched by Auto' : ''}
-          </p>}
-          {review.route?.reason && review.workflowId && <p className="text-sm text-ink-muted">{review.route.reason}</p>}
-          {(review.transcriptDemo || review.analysisDemo) && <div className="flex flex-wrap gap-2">
+          {review.route?.reason && review.workflowId && review.selection === 'auto' && <p className="text-sm text-ink-muted">{review.route.reason}</p>}
+          {((review.workflowId && review.selection === 'auto') || review.transcriptDemo || review.analysisDemo) && <div className="flex flex-wrap gap-2">
+            {review.workflowId && review.selection === 'auto' && <Badge color="blue">Matched by Auto</Badge>}
             {review.transcriptDemo && <Badge color="amber">Includes a sample transcript</Badge>}
             {review.analysisDemo && <Badge color="amber">Sample analysis</Badge>}
           </div>}
@@ -128,15 +126,18 @@ function ReviewResult({ review, workflows, onChoose, onAnswer, busy, answer, ans
       {findings?.length > 0 && (
         <ul role="list" className="finding-list" style={{ '--finding-count': findings.length }}>
           {findings.map(({ id, item, status, checked, nextAction, whyItMatters, checklist, evidence }) => {
-            const expanded = activeFinding.id === id
+            const expanded = activeFinding?.id === id
             return (
               <li key={id} className="min-w-0">
-                <button type="button" aria-expanded={expanded} aria-controls={`finding-${id}`}
-                  onClick={() => setInspectedId(id)}
+                <button id={`finding-trigger-${id}`} type="button" aria-expanded={expanded} aria-controls={`finding-${id}`}
+                  disabled={busy} onClick={() => setInspectedId(expanded ? null : id)}
                   className="panel panel-muted selectable-row tactile-press flex w-full min-w-0 items-center gap-2 p-3 text-left cursor-pointer hover:text-ink-primary">
                   <span className="min-w-0 flex-1 space-y-1.5">
                     <span className={`block wrap-anywhere text-sm font-semibold ${expanded ? '' : 'text-ink-muted'}`}>{item}</span>
-                    <Badge color={findingColors[status]} dot className="capitalize">{status}</Badge>
+                    <span className="flex flex-wrap gap-1.5">
+                      <Badge color={findingColors[status]} dot className="capitalize">{status}</Badge>
+                      {!expanded && answer === id && <Badge color="accent">Answer in progress</Badge>}
+                    </span>
                   </span>
                   <ChevronDown size={16} aria-hidden="true" className={expanded ? 'shrink-0 rotate-180 lg:-rotate-90' : 'shrink-0 text-ink-muted lg:-rotate-90'} />
                 </button>
@@ -188,7 +189,7 @@ function ReviewResult({ review, workflows, onChoose, onAnswer, busy, answer, ans
   )
 }
 
-function ReviewWorkspace({ initialReview, workflows, initialWorkflow }) {
+function ReviewWorkspace({ initialReview, workflows, initialWorkflow, savedReview }) {
   const navigate = useNavigate()
   const { language: defaultLanguage } = useApp()
   const [review, setReview] = useState(initialReview)
@@ -205,6 +206,9 @@ function ReviewWorkspace({ initialReview, workflows, initialWorkflow }) {
   const [notice, setNotice] = useState('')
   const [quoteMode, setQuoteMode] = useState(initialReview?.typedInputs?.mode || initialReview?.output?.mode || 'prepare')
   const [correcting, setCorrecting] = useState(false)
+  useEffect(() => {
+    if (correcting) inputField.current?.focus()
+  }, [correcting])
   const [caseDescriptor, setCaseDescriptor] = useState(null)
   const [caseError, setCaseError] = useState(null)
   const caseSelected = selection === 'interview-accounts'
@@ -310,12 +314,16 @@ function ReviewWorkspace({ initialReview, workflows, initialWorkflow }) {
     </fieldset>
     <div className="flex flex-wrap gap-2">
       {submitButton}
-      <Button variant="ghost" disabled={locked} onClick={() => setAnswer('')}>Clear selected finding</Button>
+      <Button variant="ghost" disabled={locked} onClick={() => {
+        setAnswer('')
+        document.getElementById(`finding-trigger-${answer}`)?.focus()
+      }}>Clear selected finding</Button>
     </div>
   </form>
 
   return (
     <div className="space-y-6">
+      <ReviewHeader savedReview={savedReview} title={workflowTitle(workflows, review?.workflowId || initialWorkflow)} />
       {!caseSelected && <ReviewResult review={review?.workflowId === 'interview-accounts' ? null : review} workflows={workflows} busy={locked} onChoose={(choice) => submit(null, choice)} answer={answer} answerForm={answerForm} onAnswer={(id) => {
         setCorrecting(false)
         setAnswer(id)
@@ -342,7 +350,7 @@ function ReviewWorkspace({ initialReview, workflows, initialWorkflow }) {
         <fieldset disabled={locked} className="space-y-4">
           {!selectedAnswer && notesField}
           {review?.input && <button type="button" className="text-sm underline underline-offset-4" onClick={() => {
-            setCorrecting(!correcting); setAnswer(''); setInput(correcting ? '' : review.input); inputField.current?.focus()
+            setCorrecting(!correcting); setAnswer(''); setInput(correcting ? '' : review.input)
           }}>{correcting ? 'Cancel source correction' : 'Correct the reviewed account'}</button>}
           {selection === 'supplier-delivery' && <p className="text-xs text-ink-muted">
             To dictate a count, use a line such as “Received 20 boxes of matte tile, 2 damaged”.
@@ -379,9 +387,21 @@ function ReviewWorkspace({ initialReview, workflows, initialWorkflow }) {
   )
 }
 
+function ReviewHeader({ savedReview, title }) {
+  return (
+    <header className="space-y-3 border-b border-subtle pb-5">
+      <Link to={savedReview ? '/find-missing' : '/'} className="inline-flex items-center gap-2 text-sm text-ink-muted hover:text-ink-primary">
+        <ArrowLeft size={15} />{savedReview ? 'New or saved reviews' : 'All tasks'}
+      </Link>
+      <h1 className="page-title">{title || 'Spot the Gap'}</h1>
+    </header>
+  )
+}
+
 export default function FindMissing() {
   const { id } = useParams()
   const [query] = useSearchParams()
+  const { hash } = useLocation()
   const [catalog, setCatalog] = useState(null)
   const [saved, setSaved] = useState(null)
   const [result, setResult] = useState(null)
@@ -400,10 +420,10 @@ export default function FindMissing() {
   }, [id])
 
   useEffect(() => {
-    if (!id && saved?.data && window.location.hash === '#saved-reviews') {
+    if (!id && saved?.data && hash === '#saved-reviews') {
       document.getElementById('saved-reviews')?.scrollIntoView({ block: 'start' })
     }
-  }, [id, saved])
+  }, [id, saved, hash])
 
   const error = catalog?.error || (id && result?.id === id && result.error)
   const workflows = catalog?.data?.workflows
@@ -411,14 +431,12 @@ export default function FindMissing() {
   const initialWorkflow = workflows?.some(({ id }) => id === requested) ? requested : 'auto'
   return (
     <div className="max-w-5xl space-y-6">
-      <header className="space-y-3 border-b border-subtle pb-5">
-        <Link to={id ? '/find-missing' : '/'} className="inline-flex items-center gap-2 text-sm text-ink-muted"><ArrowLeft size={15} />{id ? 'New or saved reviews' : 'All tasks'}</Link>
-        <h1 className="page-title">{workflowTitle(workflows || [], id ? result?.data?.review?.workflowId : initialWorkflow) || 'Spot the Gap'}</h1>
-      </header>
-      {error ? <p role="alert">{message(error)}</p>
-        : workflows && (!id || result?.id === id)
-          ? <ReviewWorkspace key={id || initialWorkflow} initialReview={id ? result.data.review : null} workflows={workflows} initialWorkflow={initialWorkflow} />
-          : <p role="status">Loading review workspace…</p>}
+      {!error && workflows && (!id || result?.id === id)
+        ? <ReviewWorkspace key={id || initialWorkflow} initialReview={id ? result.data.review : null} workflows={workflows} initialWorkflow={initialWorkflow} savedReview={Boolean(id)} />
+        : <>
+          <ReviewHeader savedReview={Boolean(id)} />
+          {error ? <p role="alert">{message(error)}</p> : <p role="status">Loading review workspace…</p>}
+        </>}
       {!id && saved?.error && <p role="alert">{message(saved.error)}</p>}
       {!id && saved?.data && <section id="saved-reviews" className="panel panel-muted space-y-3 p-4 sm:p-6 scroll-mt-20">
         <h2 className="section-title">Saved reviews</h2>

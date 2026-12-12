@@ -3,6 +3,7 @@ import { Trash2, RefreshCw, Upload } from 'lucide-react'
 import { useApp } from '../contexts/AppContext.jsx'
 import { clearAllData, uploadVoiceReference } from '../api/settings.js'
 import { LanguageSelector } from '../components/common/LanguageSelector.jsx'
+import { ServiceStatus } from '../components/common/ServiceStatus.jsx'
 import { Card } from '../components/common/Card.jsx'
 import { Button } from '../components/common/Button.jsx'
 import { findBrowserVoice, waitForBrowserVoices } from '../utils/voiceSupport.js'
@@ -16,6 +17,7 @@ export default function Settings() {
     serviceStatus,
     serviceDetails,
     refreshStatus,
+    loadingSettings,
   } = useApp()
 
   const [voiceConsent, setVoiceConsent] = useState(false)
@@ -60,10 +62,7 @@ export default function Settings() {
   return (
     <div className="max-w-3xl space-y-6 animate-fade-in">
       <div className="pb-5 border-b border-subtle">
-        <p className="font-mono text-[11px] uppercase tracking-widest text-ink-muted">
-          CONFIGURATION
-        </p>
-        <h1 className="font-editorial text-4xl text-ink-primary mt-1">
+        <h1 className="page-title">
           Settings &amp; Voice Engine
         </h1>
         <p className="text-sm text-ink-muted mt-1">
@@ -73,28 +72,34 @@ export default function Settings() {
 
       {/* Service Status */}
       <Card className="space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-subtle">
-          <h2 className="font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-primary">
-            Hosted AI &amp; Speech Services
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-subtle">
+          <h2 className="section-title">
+            Hosted AI and speech services
           </h2>
           <Button variant="secondary" size="sm" onClick={refreshStatus}>
             <RefreshCw className="w-3.5 h-3.5" /> Refresh
           </Button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 border border-subtle rounded-sm divide-y sm:divide-y-0 sm:divide-x divide-subtle text-xs">
+        <div className="panel panel-muted divide-y divide-subtle">
           <StatusItem
-            name={`LLM (${serviceDetails?.llm?.model || 'hosted'})`}
+            name="Language model"
+            model={serviceDetails?.llm?.model}
+            loading={loadingSettings}
             ok={serviceStatus.llm}
             mode={serviceDetails?.llm?.mode}
           />
           <StatusItem
-            name={`STT (${serviceDetails?.stt?.model || 'faster-whisper'})`}
+            name="Transcription"
+            model={serviceDetails?.stt?.model}
+            loading={loadingSettings}
             ok={serviceStatus.stt}
             mode={serviceDetails?.stt?.mode}
           />
           <StatusItem
-            name={`TTS (${serviceDetails?.tts?.model || 'edge-tts / DhVaani'})`}
+            name="Speech playback"
+            model={serviceDetails?.tts?.model}
+            loading={loadingSettings}
             ok={serviceStatus.tts}
             mode={serviceDetails?.tts?.mode}
           />
@@ -103,7 +108,7 @@ export default function Settings() {
 
       {/* Language & Voice */}
       <Card className="space-y-5">
-        <h2 className="font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-primary pb-3 border-b border-subtle">
+        <h2 className="section-title pb-3 border-b border-subtle">
           Language &amp; Speech Preferences
         </h2>
 
@@ -186,7 +191,7 @@ export default function Settings() {
       </Card>
 
       {/* Privacy & Data Management */}
-      <Card className="space-y-3 border-rose-500/30">
+      <Card className="panel-muted space-y-3 border-l-2 border-l-[var(--status-danger)]">
         <h2 className="font-mono text-[11px] font-semibold uppercase tracking-widest text-[var(--status-danger)]">
           Privacy &amp; Local Data
         </h2>
@@ -202,20 +207,14 @@ export default function Settings() {
   )
 }
 
-function StatusItem({ name, ok, mode }) {
-  const label =
-    mode === 'external' ? 'CLOUD'
-      : mode === 'local' ? 'LOCAL'
-        : mode === 'demo' ? 'DEMO'
-          : mode === 'browser-fallback' ? 'FALLBACK'
-            : ok ? 'ONLINE' : 'STANDBY'
+function StatusItem({ name, model, ok, mode, loading }) {
   return (
-    <div className="flex items-center justify-between p-3.5 bg-canvas gap-2">
-      <span className="font-medium text-ink-primary truncate">{name}</span>
-      <span className={`font-mono text-[11px] inline-flex items-center gap-1.5 shrink-0 ${ok ? 'text-[var(--status-success)]' : 'text-ink-muted'}`}>
-        <span className={`w-1.5 h-1.5 rounded-full ${ok ? 'bg-[var(--status-success)]' : 'bg-[var(--status-warning)]'}`} />
-        {label}
-      </span>
+    <div className="flex flex-wrap items-center justify-between gap-2 p-3.5">
+      <div className="min-w-0">
+        <p className="text-sm font-semibold">{name}</p>
+        {model && <p className="wrap-anywhere text-xs text-ink-muted">{model}</p>}
+      </div>
+      <ServiceStatus ok={ok} mode={mode} loading={loading} />
     </div>
   )
 }

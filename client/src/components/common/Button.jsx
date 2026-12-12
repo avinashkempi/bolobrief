@@ -3,11 +3,11 @@ import { Link } from 'react-router-dom'
 const base = 'action tactile-press inline-flex items-center justify-center gap-2 font-semibold rounded-sm border cursor-pointer select-none'
 
 const variants = {
-  primary: 'bg-accent text-accent-fg border-accent hover:bg-accent-hover hover:border-accent-hover',
-  secondary: 'bg-elevated text-ink-primary border-subtle hover:border-strong hover:bg-surface',
-  ghost: 'bg-transparent text-ink-muted border-transparent hover:bg-surface hover:text-ink-primary',
-  danger: 'bg-[var(--status-danger)] text-accent-fg border-[var(--status-danger)] hover:opacity-90',
-  success: 'bg-[var(--status-success)] text-accent-fg border-[var(--status-success)] hover:opacity-90',
+  primary: 'bg-accent text-accent-fg border-accent not-disabled:hover:bg-accent-hover not-disabled:hover:border-accent-hover',
+  secondary: 'bg-elevated text-ink-primary border-subtle not-disabled:hover:border-strong not-disabled:hover:bg-surface',
+  ghost: 'bg-transparent text-ink-muted border-transparent not-disabled:hover:bg-surface not-disabled:hover:text-ink-primary',
+  danger: 'bg-[var(--status-danger)] text-accent-fg border-[var(--status-danger)] not-disabled:hover:opacity-90',
+  success: 'bg-[var(--status-success)] text-accent-fg border-[var(--status-success)] not-disabled:hover:opacity-90',
 }
 
 const sizes = {

@@ -15,7 +15,7 @@ function ReviewHeader({ title, children }) {
   return (
     <header className="border-b border-subtle pb-5 space-y-3">
       <Link to="/" className="inline-flex items-center gap-2 text-sm text-ink-muted hover:text-ink-primary"><ArrowLeft size={15} /> All tasks</Link>
-      <h1 className="font-editorial text-5xl">{title}</h1>
+      <h1 className="page-title">{title}</h1>
       {children}
     </header>
   )
@@ -68,12 +68,12 @@ export function NewRenovationReview() {
       <ReviewHeader title="Check a renovation quote">
         <p className="text-sm text-ink-muted">Review bathroom site notes against a checklist and any existing quote.</p>
       </ReviewHeader>
-      <form onSubmit={submit} className="space-y-5">
+      <form onSubmit={submit} className="panel space-y-5 p-4 sm:p-6">
         <label className="block text-sm font-medium">Review title <span className="text-ink-muted font-normal">(optional)</span>
           <input value={title} maxLength={160} onChange={(e) => setTitle(e.target.value)} disabled={busy} className="workspace-field mt-2" />
         </label>
         <div className="flex flex-wrap justify-between items-center gap-3">
-          <h2 className="font-editorial text-2xl">Capture the site visit</h2>
+          <h2 className="section-title">Capture the site visit</h2>
           <LanguageSelector value={language} onChange={setLanguage} />
         </div>
         {!busy && <VoiceCapture voice={voice} label="Record site notes" />}
@@ -135,7 +135,7 @@ function SavedReview({ initialReview }) {
           {review.demo && <span className="font-medium text-[var(--status-warning)]">Demo review</span>}
         </div>
       </ReviewHeader>
-      <details className="bg-surface border border-subtle rounded-sm p-4">
+      <details className="panel panel-muted p-4">
         <summary className="cursor-pointer text-sm font-medium">Review source notes{review.quote && ' and quote'}</summary>
         <div className="grid md:grid-cols-2 gap-4 mt-4 text-sm">
           <div><h2 className="font-semibold">Site notes</h2><p className="whitespace-pre-wrap wrap-anywhere text-ink-muted">{review.notes}</p></div>
@@ -173,7 +173,7 @@ function SavedReview({ initialReview }) {
           <Button onClick={() => save({ answers })} disabled={busy || !answersChanged || draftChanged}>Save details and rebuild draft</Button>
           <p className="text-xs text-ink-muted">Rebuilding replaces the draft text with the confirmed details and open questions.</p>
         </section>
-        <section aria-labelledby="draft-heading" className="bg-surface border border-subtle rounded-sm p-4 space-y-3 xl:sticky xl:top-6">
+        <section aria-labelledby="draft-heading" className="panel panel-muted p-4 space-y-3 xl:sticky xl:top-6">
           <div className="flex items-center gap-2"><FileText size={19} /><h2 id="draft-heading" className="font-editorial text-3xl">Editable draft</h2></div>
           <p className="text-sm text-ink-muted">Review confirmed prices and commitments before sharing.</p>
           <textarea aria-label="Editable renovation draft" className="workspace-field font-mono" rows={15}

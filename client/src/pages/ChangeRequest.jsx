@@ -9,6 +9,7 @@ import { WaveformDisplay } from '../components/voice/WaveformDisplay.jsx'
 import { TranscriptEditor } from '../components/voice/TranscriptEditor.jsx'
 import { ChangeAnalysis } from '../components/changes/ChangeAnalysis.jsx'
 import { ChangeRequestCard } from '../components/changes/ChangeRequestCard.jsx'
+import { Button } from '../components/common/Button.jsx'
 import { Card } from '../components/common/Card.jsx'
 import { LoadingSpinner } from '../components/common/LoadingSpinner.jsx'
 
@@ -115,7 +116,7 @@ export default function ChangeRequest() {
         <p className="font-mono text-[11px] uppercase tracking-widest text-ink-muted mt-3">
           SCOPE CREEP EVALUATION
         </p>
-        <h1 className="font-editorial text-4xl text-ink-primary mt-1">
+        <h1 className="page-title mt-1">
           New Client Request
         </h1>
         <p className="text-sm text-ink-muted mt-1">
@@ -124,31 +125,29 @@ export default function ChangeRequest() {
       </div>
 
       {(error || micError) && (
-        <div className="bg-rose-500/10 border border-rose-500/30 rounded-sm p-3.5 text-sm text-[var(--status-danger)]">
+        <div role="alert" className="panel border-l-2 border-l-[var(--status-danger)] p-3.5 text-sm text-[var(--status-danger)]">
           {error || micError}
         </div>
       )}
 
       {step === 'record' && (
-        <Card className="studio-grid py-14 flex flex-col items-center justify-center space-y-6 text-center">
-          <MicrophoneButton
-            state={processingAudio ? 'processing' : isRecording ? 'recording' : 'idle'}
-            duration={duration}
-            onStart={startRecording}
-            onStop={stopRecording}
-            idleLabel="Tap to record the client's new request"
-          />
-          <WaveformDisplay audioLevel={audioLevel} isRecording={isRecording} />
-          <div className="max-w-md font-mono text-[11px] text-ink-muted bg-canvas rounded-sm px-3.5 py-2 border border-subtle">
-            TIP: Describe any new features, timeline shifts, or additions requested.
+        <Card className="space-y-4">
+          <h2 className="section-title">Capture the new request</h2>
+          <Button onClick={() => setStep('review')} disabled={isRecording || processingAudio}>
+            <Keyboard className="size-4" /> Type the new request
+          </Button>
+          <div className="panel panel-muted flex flex-wrap items-center gap-3 px-3 py-2.5">
+            <MicrophoneButton
+              inline
+              size="md"
+              state={processingAudio ? 'processing' : isRecording ? 'recording' : 'idle'}
+              duration={duration}
+              onStart={startRecording}
+              onStop={stopRecording}
+              idleLabel="Record the client’s new request"
+            />
+            {isRecording && <WaveformDisplay audioLevel={audioLevel} isRecording />}
           </div>
-          <button
-            type="button"
-            onClick={() => setStep('review')}
-            className="tactile-press inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-wider text-ink-muted hover:text-ink-primary px-3 py-1.5 rounded-sm border border-transparent hover:border-subtle transition-colors cursor-pointer"
-          >
-            <Keyboard className="w-3.5 h-3.5" /> Type the new request instead
-          </button>
         </Card>
       )}
 

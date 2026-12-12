@@ -4,7 +4,7 @@ import { ArrowLeft, CheckCircle2, RefreshCw, Printer, Share2, Lock, Plus } from 
 import { getScope, getScopeVersions, updateScope, approveScope, generateScope } from '../api/scope.js'
 import { getProject } from '../api/projects.js'
 import { getReviewLinks, createReviewLink, revokeReviewLink } from '../api/review.js'
-import { Button } from '../components/common/Button.jsx'
+import { Button, ButtonLink } from '../components/common/Button.jsx'
 import { Badge } from '../components/common/Badge.jsx'
 import { Card } from '../components/common/Card.jsx'
 import { LoadingSpinner } from '../components/common/LoadingSpinner.jsx'
@@ -48,9 +48,11 @@ export default function ScopeView() {
   }, [load])
 
   const isApproved = scope?.status === 'approved'
+  const viewingHistory = Boolean(scope && versions[0] && scope.id !== versions[0].id)
+  const editable = scope?.status === 'draft' && !viewingHistory
 
   const handleSave = async () => {
-    if (isApproved) return
+    if (!editable) return
     setSaving(true)
     setError(null)
     const { data, error: err } = await updateScope(id, draftContent)
@@ -64,9 +66,10 @@ export default function ScopeView() {
   }
 
   const handleApprove = async () => {
+    if (!editable) return
     setSaving(true)
     setError(null)
-    if (!isApproved && draftContent) {
+    if (draftContent) {
       await updateScope(id, draftContent)
     }
     const { error: err } = await approveScope(id)
@@ -125,40 +128,40 @@ export default function ScopeView() {
             <ArrowLeft className="w-3.5 h-3.5" /> Back to {project?.name}
           </Link>
           <div className="flex flex-wrap items-center gap-3 mt-2">
-            <h1 className="font-editorial text-4xl text-ink-primary">Project Scope Agreement</h1>
-            <Badge color={isApproved ? 'emerald' : 'accent'} dot>
+            <h1 className="page-title">Project Scope Agreement</h1>
+            <Badge color={isApproved ? 'emerald' : viewingHistory ? 'slate' : 'accent'} dot>
               v{scope.version} · {scope.status?.toUpperCase()}
             </Badge>
+            {viewingHistory && <Badge>Read-only history</Badge>}
             {Boolean(scope.demo) && <Badge color="amber">Demo content</Badge>}
+            <a href="#scope-versions" className="lg:hidden text-xs text-ink-muted underline underline-offset-4">Version ledger</a>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" size="sm" onClick={() => window.print()}>
+          <Button variant="ghost" size="sm" onClick={() => window.print()}>
             <Printer className="w-3.5 h-3.5" /> Export PDF
           </Button>
-          <Button variant="secondary" size="sm" onClick={handleShare}>
+          <Button variant="ghost" size="sm" onClick={handleShare}>
             <Share2 className="w-3.5 h-3.5" /> {copied ? 'Copied' : 'Share'}
           </Button>
-          <Button variant="secondary" size="sm" onClick={handleRegenerate} disabled={saving}>
+          <Button variant="ghost" size="sm" onClick={handleRegenerate} disabled={saving}>
             <RefreshCw className="w-3.5 h-3.5" /> Regenerate
           </Button>
-          {!isApproved && (
+          {editable && (
             <>
               <Button variant="secondary" size="sm" onClick={handleSave} disabled={saving}>
                 Save Draft
               </Button>
-              <Button variant="success" size="sm" onClick={handleApprove} disabled={saving}>
+              <Button size="sm" onClick={handleApprove} disabled={saving}>
                 <CheckCircle2 className="w-3.5 h-3.5" /> Approve Baseline
               </Button>
             </>
           )}
           {isApproved && (
-            <Link to={`/projects/${id}/changes/new`}>
-              <Button variant="accent" size="sm">
-                <Plus className="w-3.5 h-3.5" /> New Client Request
-              </Button>
-            </Link>
+            <ButtonLink to={`/projects/${id}/changes/new`} size="sm">
+              <Plus className="w-3.5 h-3.5" /> New Client Request
+            </ButtonLink>
           )}
         </div>
       </div>
@@ -184,14 +187,14 @@ export default function ScopeView() {
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
         {/* Main Printed Agreement Sheet */}
-        <div className="lg:col-span-3 bg-elevated border border-subtle rounded-sm divide-y divide-subtle transition-colors duration-150">
+        <div className="panel lg:col-span-3 divide-y divide-subtle">
           {Boolean(scope.demo) && <p className="hidden print:block p-4 font-semibold">Demo content</p>}
           {/* 01 Overview */}
           <section className="p-6 space-y-3">
             <h2 className="font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-muted">
-              01 / Project Overview
+              Project overview
             </h2>
-            {isApproved ? (
+            {!editable ? (
               <p className="text-sm text-ink-primary leading-relaxed max-w-[68ch]">{draftContent.project_overview}</p>
             ) : (
               <textarea
@@ -207,7 +210,7 @@ export default function ScopeView() {
           <section className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-subtle">
             <div className="p-6 space-y-3">
               <h2 className="font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-muted">
-                02A / Objectives
+                Objectives
               </h2>
               <ul className="space-y-1.5 text-sm text-ink-primary list-disc list-inside">
                 {(draftContent.objectives || []).map((o, i) => <li key={i}>{o}</li>)}
@@ -215,7 +218,7 @@ export default function ScopeView() {
             </div>
             <div className="p-6 space-y-3">
               <h2 className="font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-muted">
-                02B / Deliverables
+                Deliverables
               </h2>
               <ul className="space-y-1.5 text-sm text-ink-primary list-disc list-inside">
                 {(draftContent.deliverables || []).map((d, i) => <li key={i}>{d}</li>)}
@@ -226,7 +229,7 @@ export default function ScopeView() {
           {/* 03 Functional Requirements */}
           <section className="p-6 space-y-4">
             <h2 className="font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-muted">
-              03 / Functional Requirements
+              Functional Requirements
             </h2>
             <div className="divide-y divide-subtle">
               {(draftContent.functional_requirements || []).map((fr) => (
@@ -252,7 +255,7 @@ export default function ScopeView() {
           <section className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-subtle">
             <div className="p-6 space-y-3 bg-rose-500/[0.04]">
               <h2 className="font-mono text-[11px] font-semibold uppercase tracking-widest text-[var(--status-danger)]">
-                04A / Explicit Exclusions (Out of Scope)
+                Explicit Exclusions (Out of Scope)
               </h2>
               <ul className="list-disc list-inside space-y-1.5 text-sm text-ink-primary">
                 {(draftContent.exclusions || []).map((ex, i) => <li key={i}>{ex}</li>)}
@@ -260,7 +263,7 @@ export default function ScopeView() {
             </div>
             <div className="p-6 space-y-3">
               <h2 className="font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-muted">
-                04B / Assumptions &amp; Dependencies
+                Assumptions &amp; Dependencies
               </h2>
               <ul className="list-disc list-inside space-y-1.5 text-sm text-ink-primary">
                 {(draftContent.assumptions || []).map((a, i) => <li key={i}>{a}</li>)}
@@ -276,7 +279,7 @@ export default function ScopeView() {
             <div className="p-6 space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-muted">
-                  05A / Proposed Timeline
+                  Proposed Timeline
                 </h2>
                 {draftContent.timeline?.total_weeks && (
                   <Badge color="accent">{draftContent.timeline.total_weeks} WEEKS</Badge>
@@ -295,7 +298,7 @@ export default function ScopeView() {
             <div className="p-6 space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-muted">
-                  05B / Proposed Budget
+                  Proposed Budget
                 </h2>
                 <Badge color="amber">{draftContent.budget?.total || 'TBD'}</Badge>
               </div>
@@ -316,27 +319,25 @@ export default function ScopeView() {
 
         {/* Version History Ledger */}
         <div className="space-y-4 print:hidden">
-          <Card className="space-y-3" padding="p-4">
-            <h3 className="font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-muted">
-              Version Ledger
+          <Card id="scope-versions" className="panel-muted scroll-mt-20 space-y-3" padding="p-4">
+            <h3 className="section-title">
+              Version ledger
             </h3>
             <div className="space-y-2">
               {versions.map((v) => (
                 <button
                   key={v.id}
                   type="button"
+                  disabled={saving}
+                  aria-current={scope.id === v.id ? 'true' : undefined}
                   onClick={() => {
                     setScope(v)
                     setDraftContent(v.content)
                   }}
-                  className={`w-full text-left p-2.5 rounded-sm border text-xs transition-colors cursor-pointer ${
-                    scope.id === v.id
-                      ? 'border-accent bg-canvas'
-                      : 'border-subtle hover:bg-canvas'
-                  }`}
+                  className="selectable-row tactile-press w-full text-left p-2.5 rounded-sm border-y border-r border-y-subtle border-r-subtle text-xs text-ink-muted cursor-pointer hover:bg-elevated"
                 >
-                  <div className="flex items-center justify-between font-mono font-semibold text-ink-primary">
-                    <span>v{v.version}</span>
+                  <div className="flex flex-wrap items-center justify-between gap-1 font-mono font-semibold text-ink-primary">
+                    <span className={scope.id === v.id ? 'text-ink-primary' : 'text-ink-muted'}>v{v.version}{scope.id === v.id && ' · Viewing'}</span>
                     <Badge color={v.status === 'approved' ? 'emerald' : v.status === 'superseded' ? 'slate' : 'accent'}>
                       {v.status}
                     </Badge>
@@ -347,7 +348,7 @@ export default function ScopeView() {
             </div>
           </Card>
 
-          <Card className="space-y-3" padding="p-4">
+          <Card className="panel-muted space-y-3" padding="p-4">
             <h3 className="font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-muted">
               Stakeholder Review Links
             </h3>

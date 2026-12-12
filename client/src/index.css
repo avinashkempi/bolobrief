@@ -158,6 +158,10 @@
     cursor: not-allowed;
   }
 
+  .finding-list > li > button:disabled {
+    cursor: wait;
+  }
+
   .workspace-field:disabled {
     background: var(--bg-surface);
     color: var(--text-muted);
@@ -376,11 +380,4 @@
   .quote-print pre {
     font: 11pt/1.5 serif;
   }
-}
-
-@layer components {
-  .review-status[data-status="missing"],
-  .review-status[data-status="ambiguous"] { color: var(--status-warning); }
-  .review-status[data-status="conflicting"] { color: var(--status-danger); }
-  .review-status[data-status="unverified"] { color: var(--status-info); }
 }

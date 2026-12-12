@@ -2,6 +2,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { LayoutGrid, FolderOpen, History, SlidersHorizontal, Menu, X, Command } from 'lucide-react'
 import { useState } from 'react'
 import { useApp } from '../../contexts/AppContext.jsx'
+import { ServiceStatus } from '../common/ServiceStatus.jsx'
 import { ThemeToggle } from '../common/ThemeToggle.jsx'
 
 export function Sidebar({ onOpenCommand }) {
@@ -30,7 +31,7 @@ export function Sidebar({ onOpenCommand }) {
   ]
 
   const content = (
-    <div className="flex flex-col h-full bg-surface border-r border-subtle w-64 transition-colors duration-150">
+    <div className="flex flex-col h-full overflow-y-auto bg-surface border-r border-subtle w-64 transition-colors duration-150">
       {/* Masthead */}
       <div className="px-5 py-5 border-b border-subtle flex items-center justify-between">
         <Link to="/" className="group block" onClick={() => setMobileOpen(false)}>
@@ -115,23 +116,12 @@ export function Sidebar({ onOpenCommand }) {
             </span>
           </div>
           <div className="divide-y divide-subtle">
-            {telemetry.map((t) => {
-              const badgeText =
-                loadingSettings ? 'CHECKING…'
-                  : t.mode === 'external' ? 'CLOUD'
-                  : t.mode === 'local' ? 'LOCAL'
-                    : t.mode === 'browser-fallback' ? 'BROWSER'
-                      : t.mode === 'demo' ? 'DEMO' : t.ok ? 'ONLINE' : 'OFFLINE'
-              return (
-                <div key={t.label} className="py-1.5 flex items-center justify-between font-mono text-[11px]">
-                  <span className="text-ink-muted">{t.label}</span>
-                  <span className={`inline-flex items-center gap-1.5 ${t.ok ? 'text-[var(--status-success)]' : 'text-ink-muted'}`}>
-                    <span className={`w-1.5 h-1.5 rounded-full ${t.ok ? 'bg-[var(--status-success)]' : t.mode === 'demo' ? 'bg-[var(--status-warning)]' : 'bg-ink-muted'}`} />
-                    {badgeText}
-                  </span>
-                </div>
-              )
-            })}
+            {telemetry.map(({ label, ok, mode }) => (
+              <div key={label} className="flex flex-wrap items-center justify-between gap-1 py-1.5 font-mono text-[11px]">
+                <span className="text-ink-muted">{label}</span>
+                <ServiceStatus ok={ok} mode={mode} loading={loadingSettings} />
+              </div>
+            ))}
           </div>
         </div>
       </div>
@@ -158,7 +148,7 @@ export function Sidebar({ onOpenCommand }) {
       {mobileOpen && (
         <div className="lg:hidden fixed inset-0 z-50 flex">
           <div className="fixed inset-0 bg-black/45" onClick={() => setMobileOpen(false)} />
-          <div className="relative z-10 animate-fade-in">{content}</div>
+          <div className="relative z-10 h-full animate-fade-in">{content}</div>
         </div>
       )}
 
