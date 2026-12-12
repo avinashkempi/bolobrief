@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, ChevronDown, Plus } from 'lucide-react'
-import { getMissingReview, runMissingReview } from '../api/workflows.js'
+import { getFictionalCase, getMissingReview, runMissingReview } from '../api/workflows.js'
 import { Badge } from '../components/common/Badge.jsx'
 import { SavedReviews } from '../components/reviews/SavedReviews.jsx'
 import { reviewOutcomeLabel } from '../components/reviews/ReviewStatus.jsx'
@@ -11,6 +11,7 @@ import { VoiceCapture } from '../components/voice/VoiceCapture.jsx'
 import { useApp } from '../contexts/AppContext.jsx'
 import { DeliveryEditor, InterviewCase, OutputEditor, QuoteEditor } from '../components/reviews/WorkflowEditors.jsx'
 import { useVoiceIntake } from '../hooks/useVoiceIntake.js'
+import { reviewUseCases } from '../utils/reviewUseCases.js'
 
 const labels = {
   quote: 'Draft quote', 'approved-scope': 'Approved scope', order: 'Invoice or order',
@@ -177,11 +178,11 @@ function ReviewResult({ review, onAnswer, busy, answer, answerForm }) {
   )
 }
 
-function ReviewWorkspace({ initialReview, workflow }) {
+function ReviewWorkspace({ initialReview, workflow, useCase }) {
   const navigate = useNavigate()
   const { language: defaultLanguage } = useApp()
   const [review, setReview] = useState(initialReview)
-  const selection = review?.workflowId || 'general'
+  const selection = review?.workflowId || useCase?.id || 'general'
   const [language, setLanguage] = useState(initialReview?.language || defaultLanguage || 'en-IN')
   const [input, setInput] = useState('')
   const [source, setSource] = useState(null)
@@ -198,12 +199,20 @@ function ReviewWorkspace({ initialReview, workflow }) {
     if (correcting) inputField.current?.focus()
   }, [correcting])
   const caseSelected = selection === 'interview-accounts'
+  const [caseResult, setCaseResult] = useState(null)
+  const [caseRetry, setCaseRetry] = useState(0)
+  useEffect(() => {
+    if (!caseSelected || review) return
+    let active = true
+    getFictionalCase().then((response) => { if (active) setCaseResult(response) })
+    return () => { active = false }
+  }, [caseSelected, review, caseRetry])
   const operation = useRef(null)
   const inputField = useRef(null)
   const onTranscript = useCallback((data) => { setInput(data.text); setSource(data) }, [])
   const voice = useVoiceIntake(language, selection === 'renovation-quote' ? selection : 'find-missing', onTranscript)
   const locked = busy || voice.processing || voice.isRecording
-  const types = [...new Set([...(workflow?.references || ['standard']), 'other'])]
+  const types = [...new Set([...(workflow?.references || useCase?.references || ['standard']), 'other'])]
   const savedReferences = references.filter(({ text }) => text.trim()).map((reference) => ({ ...reference, text: reference.text.trim() }))
   const referencesChanged = JSON.stringify(savedReferences) !== JSON.stringify(review?.references || [])
   const selectedAnswer = review?.findings?.find(({ id }) => id === answer)
@@ -247,10 +256,11 @@ function ReviewWorkspace({ initialReview, workflow }) {
   function submit(event, extra = {}) {
     event?.preventDefault()
     save({
+      ...(!review && useCase ? { selectedUseCaseId: useCase.id } : {}),
       ...(input.trim() ? correcting ? { sourceCorrection: input } : { input, ...(selectedAnswer ? { followUpTo: answer } : {}) } : {}),
       ...(referencesChanged ? { references: savedReferences } : {}),
       ...(confirmed !== Boolean(review?.confirmed) || (referencesChanged && confirmed) ? { confirmed } : {}),
-      ...(selection === 'project-quote' && changeQuoteMode
+      ...(selection === 'project-quote' && (!review || changeQuoteMode)
         ? { quote: { mode: savedReferences.some(({ type }) => type === 'quote') ? 'check' : quoteMode } } : {}),
       language: source?.language || language,
       ...(source ? { originalTranscript: source.text, demo: Boolean(source.demo) } : {}),
@@ -291,13 +301,18 @@ function ReviewWorkspace({ initialReview, workflow }) {
 
   return (
     <div className="space-y-6">
-      <ReviewHeader savedReview={Boolean(initialReview)} title={workflow?.title || (review ? 'Review' : 'Start a review')} />
+      <ReviewHeader savedReview={Boolean(initialReview)} title={useCase?.title || workflow?.title || (review ? 'Review' : 'Start a review')} />
       {!caseSelected && <ReviewResult review={review} busy={locked} answer={answer} answerForm={answerForm} onAnswer={(id) => {
         setCorrecting(false)
         setAnswer(id)
       }} />}
       {caseSelected ? <div className="panel space-y-5 p-4 sm:p-6">
-        <InterviewCase review={review} busy={locked} save={save} />
+        {!review && caseResult?.error ? <div className="space-y-3">
+          <p role="alert">{message(caseResult.error)}</p>
+          <Button variant="secondary" onClick={() => { setCaseResult(null); setCaseRetry(caseRetry + 1) }}>Try again</Button>
+        </div> : !review && !caseResult ? <p role="status">Loading fictional case…</p>
+          : <InterviewCase review={review} descriptor={caseResult?.data?.case} busy={locked} save={save}
+            start={(caseId) => save({ selectedUseCaseId: selection, interview: { caseId } })} />}
       </div> : <form onSubmit={submit} aria-label={review ? 'Update review' : 'Review material'} className="panel space-y-5 p-4 sm:p-6">
         <fieldset disabled={locked} className="space-y-3 border-b border-subtle pb-4">
           <LanguageSelector value={language} onChange={setLanguage} />
@@ -362,6 +377,7 @@ function ReviewHeader({ savedReview, title }) {
 
 export default function FindMissing() {
   const { id } = useParams()
+  const [query] = useSearchParams()
   const { hash } = useLocation()
   const [result, setResult] = useState(null)
 
@@ -372,10 +388,11 @@ export default function FindMissing() {
   }, [id])
 
   const saved = id && result?.id === id ? result : null
+  const useCase = !id && reviewUseCases.find(({ id }) => id === query.get('workflow'))
   return (
     <div className="max-w-5xl space-y-6">
       {!id || saved?.data?.review
-        ? <ReviewWorkspace key={id || 'new'} initialReview={saved?.data?.review} workflow={saved?.data?.workflow} />
+        ? <ReviewWorkspace key={id || useCase?.id || 'new'} initialReview={saved?.data?.review} workflow={saved?.data?.workflow} useCase={useCase} />
         : <>
           <ReviewHeader savedReview />
           {saved?.error ? <p role="alert">{message(saved.error)}</p> : <p role="status">Loading review…</p>}

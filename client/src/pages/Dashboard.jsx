@@ -1,9 +1,40 @@
 import { useState } from 'react'
-import { ArrowRight, Plus } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { ArrowRight, ClipboardCheck, FileText, GitCompare, GraduationCap, Plus } from 'lucide-react'
 import { useProjects } from '../hooks/useProjects.js'
 import { ProjectCard } from '../components/project/ProjectCard.jsx'
 import { ButtonLink } from '../components/common/Button.jsx'
+import { reviewUseCases } from '../utils/reviewUseCases.js'
 import { SavedReviews } from '../components/reviews/SavedReviews.jsx'
+
+const taskIcons = {
+  'project-quote': FileText,
+  'supplier-delivery': ClipboardCheck,
+  'lesson-learning-gap': GraduationCap,
+  'interview-accounts': GitCompare,
+}
+
+function UseCases() {
+  return (
+    <section aria-labelledby="task-list-title" className="space-y-3">
+      <h2 id="task-list-title" className="section-title">Explore use cases</h2>
+      <ul className="grid grid-cols-1 gap-x-6 sm:grid-cols-2 border-b border-subtle">
+        {reviewUseCases.map(({ id, title }) => {
+          const Icon = taskIcons[id]
+          return (
+            <li key={id} className="border-t border-subtle">
+              <Link to={`/find-missing?workflow=${id}`} className="task-row tactile-press group focus-visible:-outline-offset-3">
+                <Icon size={18} aria-hidden="true" className="text-ink-muted group-hover:text-ink-primary" />
+                <span className="text-sm font-semibold">{title}</span>
+                <ArrowRight size={16} aria-hidden="true" className="text-ink-muted group-hover:text-ink-primary" />
+              </Link>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}
 
 export default function Dashboard({ projectsOnly = false }) {
   const { projects, loading, error, removeProject } = useProjects()
@@ -60,6 +91,7 @@ export default function Dashboard({ projectsOnly = false }) {
         <SavedReviews recent />
         {projectList}
       </div>
+      <UseCases />
     </div>
   )
 }

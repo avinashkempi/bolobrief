@@ -329,6 +329,19 @@
     outline-offset: 3px;
   }
 
+  .task-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 2.75rem;
+    padding: 0.625rem 0.5rem;
+  }
+
+  .task-row:hover {
+    background: var(--bg-surface);
+  }
+
   .review-fields {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));

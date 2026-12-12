@@ -4,6 +4,8 @@
 
 Choose **Start a review**, then speak or type what you want checked. You can paste supporting material or add an outcome or standard. Review the excerpts behind each missing detail, uncertain statement or conflicting claim, then answer the follow-up questions. Reopen your work from **Recent reviews**.
 
+**Explore use cases** offers four optional shortcuts for preparing or checking a quote, checking a delivery, planning what to reteach, and comparing fictional interviews.
+
 The **Projects** workspace supports briefs, approved scope versions, change requests, feasibility checks, exports and stakeholder links. Saved reviews stay available at their original addresses. Voice transcripts remain editable, and the app labels sample transcripts and sample analysis.
 
 ## Architecture

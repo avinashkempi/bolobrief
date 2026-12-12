@@ -9,4 +9,5 @@ export const updateReview = (workflowId, id, body) => patch(`${reviewsPath(workf
 
 export const listMissingReviews = () => get('/find-missing/reviews')
 export const getMissingReview = (id) => get(`/find-missing/reviews/${id}`)
+export const getFictionalCase = () => get('/find-missing/fictional-case')
 export const runMissingReview = (body) => post('/find-missing', body)

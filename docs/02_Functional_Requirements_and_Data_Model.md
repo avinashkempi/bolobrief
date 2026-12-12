@@ -4,11 +4,13 @@ See [architecture](ARCHITECTURE.md) for endpoints and [implementation status](IM
 
 ## Shared gap review
 
-**Start a review** opens a voice and text composer with an editable transcript and optional supporting material or an outcome or standard. New reviews use the same checks across roles and settings. The review identifies consequential omissions, ambiguity, conflicts and gaps in evidence using the material supplied. Findings include exact excerpts or a named check and a concrete next question. The server validates the excerpts and stores the source revision for each. A confirmed answer applies to the selected finding, and a change to its evidence can reopen it.
+**Start a review** opens a voice and text composer with an editable transcript and optional supporting material or an outcome or standard. It uses the same checks across roles and settings. The review identifies consequential omissions, ambiguity, conflicts and gaps in evidence using the material supplied. Findings include exact excerpts or a named check and a concrete next question. The server validates the excerpts and stores the source revision for each. A confirmed answer applies to the selected finding, and a change to its evidence can reopen it.
 
 Offline review checks explicit uncertainty and repeated labels, including labels supplied as a standard. Hosted review can interpret free-form notes and generates questions in the selected language. Keep sample labels and source corrections visible. Previously saved results, approved project versions and stakeholder links retain their existing addresses and data.
 
-## Legacy specialist contracts
+## Optional use cases
+
+The homepage offers four explicit shortcuts for quote, delivery, lesson and fictional interview reviews. Each opens the relevant input fields and uses the existing specialist contract.
 
 Every registry entry declares a stable ID and schema version, purpose, examples, exclusions, accepted source roles, minimum inputs by mode, permitted tool names, output schema, and follow-up/stop conditions. The coordinator validates the selection and dispatches to the registered function. Typed returns are `clarification-needed`, `more-input-needed` or `review-ready` with an editable draft when applicable.
 

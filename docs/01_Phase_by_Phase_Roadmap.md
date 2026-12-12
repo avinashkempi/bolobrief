@@ -4,9 +4,9 @@
 
 ## Current plan for a shared review
 
-1. Route new reviews directly to one gap check. Evaluate missing details, ambiguous statements, conflicting claims and evidence across the supplied notes and optional references.
+1. Route **Start a review** directly to one gap check. Evaluate missing details, ambiguous statements, conflicting claims and evidence across the supplied notes and optional references.
 2. Update the homepage, navigation, intake, samples and results to use the same language for everyone. Keep transcript corrections, source excerpts and saved answers in the shared workflow.
-3. Keep saved review URLs, existing project and approval IDs, and stakeholder links working. Limit specialist presentation to previously saved results and retain explicit API contracts for compatibility.
+3. Offer four optional shortcuts under **Explore use cases** for explicit selection. Keep saved review URLs, existing project and approval IDs, and stakeholder links working.
 4. Verify equivalent inputs with varied terminology, multilingual intake, evidence and follow-ups, saved records, and desktop and mobile flows. Record hosted, offline and browser checks in implementation status.
 
 ## Previous release plan

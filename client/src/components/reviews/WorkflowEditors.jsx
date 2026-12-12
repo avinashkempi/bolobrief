@@ -245,9 +245,9 @@ export function OutputEditor({ review, busy, save }) {
   </section>
 }
 
-export function InterviewCase({ review, busy, save }) {
+export function InterviewCase({ review, descriptor, busy, save, start }) {
   const [actor, setActor] = useState('')
-  const scenario = review?.output?.case
+  const scenario = review?.output?.case || descriptor
   const link = review?.output?.link
   const history = review?.output?.history || []
   if (!scenario) return <p role="alert">The saved review has no case material.</p>
@@ -264,6 +264,7 @@ export function InterviewCase({ review, busy, save }) {
         </dl>
       </article>)}
     </div>
+    {!review && <Button disabled={busy} onClick={() => start(scenario.id)}>Start fictional review</Button>}
     {link && <>
       <h3 className="font-semibold">Possible departure and call connection</h3>
       <p className="text-sm">{link.question}</p>

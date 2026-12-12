@@ -16,6 +16,12 @@ Record durable decisions here so the agent does not repeatedly revisit settled c
 
 ## Architecture & Security Decisions
 
+### DEC-019 — Optional use cases alongside shared intake
+
+- **Date** 2026-12-12
+- **Decision** Keep the shared review as the default and restore the four homepage shortcuts as explicit selections.
+- **Consequences** The shortcuts reuse registered handlers and saved review URLs. This updates the homepage decision in DEC-018.
+
 ### DEC-018 — One review for all new material
 
 - **Date** 2026-12-12

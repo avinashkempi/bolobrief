@@ -1,6 +1,12 @@
 # Spot the Gap — implementation status
 
-**Updated 2026-12-12.** Spot the Gap uses one review for new voice or text input, with optional supporting material and an outcome or standard.
+**Updated 2026-12-12.** **Start a review** opens the shared voice or text review. **Explore use cases** offers four optional shortcuts.
+
+## Restored homepage use cases — 2026-12-12
+
+- **Changed areas** Reconnected the quote, delivery, lesson and fictional interview shortcuts to the existing Express handlers and React editors. The generic action still opens a blank review. The interview shortcut loads the labelled fictional case and saves decisions through the existing review endpoint.
+- **Verified** The Express suite passed **45/45**, the client suite passed **6/6**, and the Vite production build and `git diff --check` passed. Chrome exercised all five entry points at 390 px and 1440 px in both themes. It checked quote totals and PDF generation, delivery reconciliation, lesson edits, fictional interview decision history, and saved review and project links.
+- **Remaining checks** Browser verification used demo inference and simulated microphone input. The live checks and open accuracy questions below still apply.
 
 ## Shared gap review — 2026-12-12
 

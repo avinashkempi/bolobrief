@@ -483,7 +483,7 @@ flowchart LR
 
 ## Spot the Gap reviews
 
-The React workspace uses `/find-missing/:id?` and the existing Express coordinator. New reviews and requests with no selection or `auto` use the `general` handler. Explicit legacy API selections remain callable and saved reviews keep their recorded handler.
+The React workspace uses `/find-missing/:id?` and the existing Express coordinator. Requests with no selection or `auto` use the `general` handler. Homepage shortcuts set `?workflow=` to one of the four use cases and send that explicit selection on creation. Saved reviews keep their recorded handler.
 
 | Route | Contract |
 |---|---|
