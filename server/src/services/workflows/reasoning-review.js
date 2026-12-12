@@ -14,16 +14,17 @@ export async function reasonAboutReview(context, instructions, checks, { skip = 
       evidence: [{ sourceId: 'exact sourceId', quote: 'exact excerpt copied from that source' }],
       checklist: 'one named checklist item, required when evidence is empty',
     }],
-    activity: 'optional tentative classroom activity',
-    followUpQuestion: 'optional follow-up question',
+    ...(workflowId !== 'general' ? { activity: 'optional activity', followUpQuestion: 'optional follow-up question' } : {}),
   };
   const schema = modelReviewSchema.superRefine(({ findings }, ctx) => {
     try {
       validateFindings(findings, sources);
       if (evidenceFrom && findings.some(({ evidence }) => !evidence.some(({ sourceId }) => evidenceFrom.includes(sourceId)))) throw new Error();
       if (findings.some(({ checklist }) => checklist && !checks.includes(checklist))) throw new Error();
+      if (workflowId === 'general' && findings.some(({ status, evidence }) =>
+        status === 'conflicting' && new Set(evidence.map(({ sourceId, quote }) => JSON.stringify([sourceId, quote]))).size < 2)) throw new Error();
     } catch {
-      ctx.addIssue({ code: 'custom', message: 'Use unique IDs, exact excerpts from the required sources and named checklist items.' });
+      ctx.addIssue({ code: 'custom', message: 'Use unique IDs, exact excerpts from the required sources and named checklist items. For a conflicting finding, cite both passages.' });
     }
   });
   const result = await callLLMWithRetry([

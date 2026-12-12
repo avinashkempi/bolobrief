@@ -8,7 +8,7 @@ import { finding } from './review-contract.js';
 export const briefChecklist = {
   deliverables: 'Deliverables and acceptance criteria',
   responsibilities: 'Responsibilities and approvals',
-  dependencies: 'Dependencies and client inputs',
+  dependencies: 'Dependencies and required inputs',
 };
 
 export function buildBriefFindings(result, userMessages) {
@@ -20,7 +20,7 @@ export function buildBriefFindings(result, userMessages) {
   if (findings.length || result.ready_for_scope) return findings;
 
   return (result.missing_info || result.topics_remaining || []).map((topic) => ({
-    item: 'Client brief checklist',
+    item: 'Project brief checklist',
     question: topic,
     source_quote: null,
   }));
@@ -55,7 +55,7 @@ export async function reviewClientBrief({ input, language, references, sources, 
     history: !scope && followUps.length ? history : [],
     requirements: previous?.details?.requirements,
   });
-  if (!response.success) throw Object.assign(new Error('Client brief analysis failed. Retry the review.'), { status: 502, code: 'LLM_ERROR' });
+  if (!response.success) throw Object.assign(new Error('Project brief analysis failed. Retry the review.'), { status: 502, code: 'LLM_ERROR' });
 
   const result = response.parsed;
   if (scope) {
@@ -73,7 +73,7 @@ export async function reviewClientBrief({ input, language, references, sources, 
   const findings = buildBriefFindings(result, sources.map(({ text }) => text)).slice(0, 30).map((check, index) => {
     const source = check.source_quote && sources.find(({ text }) => text.includes(check.source_quote));
     return finding(`brief-${index}`, source ? 'ambiguous' : 'missing', check.item,
-      'The client brief review identified an open detail to confirm.', check.question,
+      'The project brief review identified an open detail to confirm.', check.question,
       source ? [{ sourceId: source.sourceId, quote: check.source_quote }] : []);
   });
   const requirements = [
@@ -89,7 +89,7 @@ export async function reviewClientBrief({ input, language, references, sources, 
   ].filter((quote) => quote && sources.some(({ text }) => text.includes(quote))))].slice(0, 30);
   return {
     findings, demo: useDemo, details: { question, requirements, statedRequirements, analysis: result },
-    draft: ['Client scope draft', '',
+    draft: ['Project scope draft', '',
       ...(statedRequirements.length ? ['Requirements stated in the brief', ...statedRequirements.map((quote) => `- ${quote}`), ''] : []),
       'Brief supplied for review', input,
       ...(Object.values(answers).length ? ['', 'User confirmations', ...Object.values(answers).map((answer) => `- ${answer}`)] : []),

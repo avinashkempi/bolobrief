@@ -6,9 +6,13 @@ const router = Router();
 
 router.get('/fictional-case', (_req, res) => res.json({ case: fictionalCase }));
 
-router.get('/workflows', (_req, res) => res.json({ workflows: workflowContracts() }));
+router.get('/workflows', (_req, res) => res.json({ workflows: workflowContracts().filter(({ id }) => id === 'general') }));
 router.get('/reviews', (_req, res) => res.json({ reviews: listMissingReviews() }));
-router.get('/reviews/:id', (req, res) => res.json({ review: readMissingReview(req.params.id) }));
+router.get('/reviews/:id', (req, res) => {
+  const review = readMissingReview(req.params.id);
+  const workflow = review.workflowId && workflowContracts().find(({ id }) => id === review.workflowId);
+  res.json({ review, ...(workflow ? { workflow } : {}) });
+});
 router.post('/', async (req, res, next) => {
   const started = performance.now();
   let event;

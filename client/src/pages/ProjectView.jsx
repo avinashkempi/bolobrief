@@ -178,7 +178,7 @@ export default function ProjectView() {
                 <option value="confirmed">confirmed</option>
                 <option value="inferred">inferred</option>
                 <option value="assumed">assumed</option>
-                <option value="client-approved">client-approved</option>
+                <option value="client-approved">Approved</option>
               </select>
             </div>
             <div className="flex items-center gap-1.5">
@@ -312,7 +312,7 @@ export default function ProjectView() {
             </Button>
             : activeTab !== 'conversation' && <ButtonLink to="?tab=conversation"><MessageSquare className="w-4 h-4" /> Open Clarification Chat</ButtonLink>)}
           {approvedScope && <ButtonLink to={`/projects/${id}/changes/new`} variant={latestScope?.status === 'approved' ? 'primary' : 'secondary'}>
-            <Plus className="w-4 h-4" /> New Client Request
+            <Plus className="w-4 h-4" /> New request
           </ButtonLink>}
         </div>
       </header>
@@ -399,7 +399,7 @@ export default function ProjectView() {
             <StatusBadge status={project?.status} />
             {!latestScope ? <p className="text-sm text-ink-muted">Clarify requirements before creating a scope agreement.</p>
               : latestScope.status !== 'approved' ? <p className="text-sm text-ink-muted">Scope v{latestScope.version} is ready for your review.</p>
-                : <p className="text-sm text-ink-muted">Scope v{latestScope.version} is locked. Use it to evaluate new client requests.</p>}
+                : <p className="text-sm text-ink-muted">Scope v{latestScope.version} is locked. Use it to evaluate new requests.</p>}
           </Card>
         </div>
       )}
@@ -459,10 +459,10 @@ export default function ProjectView() {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-primary">
-              Client Change Requests
+              Change requests
             </h3>
             <ButtonLink to={`/projects/${id}/changes/new`} variant="secondary" size="sm">
-              <Plus className="w-3.5 h-3.5" /> New Client Request
+              <Plus className="w-3.5 h-3.5" /> New request
             </ButtonLink>
           </div>
           {change_requests.length === 0 ? (

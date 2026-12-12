@@ -245,12 +245,12 @@ export function OutputEditor({ review, busy, save }) {
   </section>
 }
 
-export function InterviewCase({ descriptor, review, busy, start, save }) {
+export function InterviewCase({ review, busy, save }) {
   const [actor, setActor] = useState('')
-  const scenario = review?.output?.case || descriptor
+  const scenario = review?.output?.case
   const link = review?.output?.link
   const history = review?.output?.history || []
-  if (!scenario) return <p role="status">Loading fictional case…</p>
+  if (!scenario) return <p role="alert">The saved review has no case material.</p>
   return <section className="space-y-4">
     <h2 className="section-title">{scenario.title}</h2>
     <div className="grid sm:grid-cols-2 gap-px border border-subtle bg-surface">
@@ -264,7 +264,7 @@ export function InterviewCase({ descriptor, review, busy, start, save }) {
         </dl>
       </article>)}
     </div>
-    {!link ? <Button disabled={busy} onClick={start}>Start fictional review</Button> : <>
+    {link && <>
       <h3 className="font-semibold">Possible departure and call connection</h3>
       <p className="text-sm">{link.question}</p>
       <p className="flex items-center gap-2 text-sm">Current decision <Badge dot color={link.decision === 'confirmed' ? 'emerald' : link.decision === 'rejected' ? 'rose' : 'amber'} className="capitalize">{link.decision}</Badge></p>

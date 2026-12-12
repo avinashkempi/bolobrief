@@ -1,7 +1,7 @@
 {
   "name": "bolobrief-server",
   "version": "1.0.0",
-  "description": "Voice-first AI backend for Indian freelancers — converts spoken requirements into structured project scopes",
+  "description": "Voice and text review API for finding gaps in supplied material",
   "type": "module",
   "main": "src/index.js",
   "scripts": {

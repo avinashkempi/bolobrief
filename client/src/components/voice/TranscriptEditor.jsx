@@ -38,7 +38,7 @@ export function TranscriptEditor({
         rows={6}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="Type or edit the client requirements here..."
+        placeholder="Type or edit the transcript here..."
         disabled={loading}
         className="workspace-field"
       />

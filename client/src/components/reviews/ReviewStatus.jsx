@@ -2,7 +2,7 @@ import { Badge } from '../common/Badge.jsx'
 
 const outcomes = {
   'review-ready': { label: 'Review ready', color: 'emerald' },
-  'clarification-needed': { label: 'Choose a task', color: 'blue' },
+  'clarification-needed': { label: 'Ready to continue', color: 'blue' },
   'more-input-needed': { label: 'More input needed', color: 'amber' },
 }
 

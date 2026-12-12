@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Search, AudioWaveform, LayoutGrid, SlidersHorizontal, ArrowRight, CornerDownLeft } from 'lucide-react'
 import { listProjects } from '../../api/projects.js'
-import { startReviewLabel } from '../../utils/reviewTasks.js'
 
 export function CommandPalette({ open, onClose }) {
   const dialogRef = useRef(null)
@@ -59,28 +58,21 @@ export function CommandPalette({ open, onClose }) {
   const baseActions = [
     {
       id: 'new-review',
-      label: startReviewLabel,
+      label: 'Start a review',
       meta: 'VOICE OR TEXT',
       icon: AudioWaveform,
       to: '/find-missing',
     },
     {
       id: 'new-brief',
-      label: 'Review a client brief',
+      label: 'New project',
       meta: 'RECORD / TRANSCRIBE',
       icon: AudioWaveform,
       to: '/projects/new',
     },
     {
-      id: 'renovation-quote',
-      label: 'Check a renovation quote',
-      meta: 'BATHROOM',
-      icon: ArrowRight,
-      to: '/workflows/renovation-quote/new',
-    },
-    {
       id: 'dashboard',
-      label: 'Client projects',
+      label: 'Projects',
       meta: 'OVERVIEW',
       icon: LayoutGrid,
       to: '/projects',

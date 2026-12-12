@@ -11,7 +11,7 @@ export function Sidebar({ onOpenCommand }) {
   const [mobileOpen, setMobileOpen] = useState(false)
 
   const navItems = [
-    { to: '/', label: 'Tasks', icon: LayoutGrid },
+    { to: '/', label: 'Home', icon: LayoutGrid },
     { to: '/find-missing#saved-reviews', label: 'Recent reviews', icon: History },
     { to: '/projects', label: 'Projects', icon: FolderOpen },
     { to: '/settings', label: 'Settings', icon: SlidersHorizontal },

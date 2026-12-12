@@ -2,17 +2,9 @@
 
 **Find what’s missing before you act.**
 
-Speak or type what you know, then review the questions and evidence before you act. Choose **Start a review** to speak or type an account. Reopen work in **Recent reviews** or **Projects**, or pick a shortcut under **Explore use cases**.
+Choose **Start a review**, then speak or type what you want checked. You can paste supporting material or add an outcome or standard. Review the excerpts behind each missing detail, uncertain statement or conflicting claim, then answer the follow-up questions. Reopen your work from **Recent reviews**.
 
-| Start here | What you can do |
-|---|---|
-| Start a review | Describe the situation. Choose the suggested task or continue with general review against the outcome or standard you supply. |
-| Prepare or check a quote | Turn a conversation or pasted quote into an itemised draft. Edit terms and price lines, resolve open items, then preview, print or copy the quote. |
-| Check a delivery | Enter matched order and receiving rows or paste order lines. Confirm counts, units and condition, then edit the discrepancy report and supplier message. |
-| Plan what to reteach | Add a lesson objective and anonymised work observations. Review the evidence behind a tentative gap and edit the activity and check for understanding. |
-| Compare fictional interviews | Compare attributed excerpts in the fictional studio case. Confirm, reject or leave the link open and reopen its decision history. |
-
-The **Projects** workspace includes client briefs, approved scope versions, change requests, feasibility checks, exports and stakeholder links. An explicit approval in the project workspace commits a baseline or change. Shared and dedicated bathroom reviews remain available through their original links. References enter through paste and manual fields. Voice intake keeps the editable transcript and labels sample transcripts and sample analysis.
+The **Projects** workspace supports briefs, approved scope versions, change requests, feasibility checks, exports and stakeholder links. Saved reviews stay available at their original addresses. Voice transcripts remain editable, and the app labels sample transcripts and sample analysis.
 
 ## Architecture
 
@@ -35,7 +27,7 @@ bolobrief/
 docker compose up --build
 ```
 
-Open `http://localhost:5173`. Offline workflows use the supplied text and local rules. Project brief demo responses and sample transcripts carry labels. For a deterministic local run, set `DEMO_MODE=on`. Seed the sample client project with `cd server && npm run seed` when running natively.
+Open `http://localhost:5173`. Offline reviews check explicit uncertainty and repeated field labels in the supplied material. Sample project analysis and transcripts carry labels. For a deterministic local run, set `DEMO_MODE=on`. Seed the sample project with `cd server && npm run seed` when running natively.
 
 ## Hosted inference
 
@@ -61,7 +53,7 @@ npm run test:live -- groq
 npm run test:live -- gemini
 ```
 
-Each command restricts inference to the named provider, runs a synthetic extraction, and runs the ₹9,000 quote through Express with a temporary SQLite database. The command fails when the named provider has no key. The standard `npm test` uses isolated provider fixtures.
+Each command restricts inference to the named provider, runs a synthetic extraction, and checks that an Express review cites two conflicting deadlines using a temporary SQLite database. The command fails when the named provider has no key. The standard `npm test` uses isolated provider fixtures.
 
 ## Render backend environment
 
@@ -127,10 +119,10 @@ The Chrome walkthrough uses ports 3098, 5198 and 9297, a disposable database, de
 
 ## Privacy and data
 
-- Client projects, shared reviews and dedicated bathroom reviews are stored in SQLite (`server/data/bolobrief.db`).
+- Projects and saved reviews are stored in SQLite (`server/data/bolobrief.db`).
 - Uploaded STT audio files are deleted immediately after transcription (`unlinkSync`).
 - Reference-voice uploads require explicit consent and are never served statically over HTTP.
 - API routes include configurable in-memory rate limiting (`RATE_LIMIT_MAX`, `RATE_LIMIT_WINDOW_MS`).
-- Export any project as JSON (`GET /api/projects/:id/export` or **Export JSON** in the project header), or wipe all local data anytime from **Settings → Delete All Local Project Data**, which also clears shared and dedicated bathroom reviews and their request IDs.
+- Export any project as JSON (`GET /api/projects/:id/export` or **Export JSON** in the project header), or wipe all local data anytime from **Settings → Delete All Local Project Data**, which also clears saved reviews and their request IDs.
 
 Development guidance is shared across IDEs in [AGENTS.md](AGENTS.md). See the [phased implementation plan](docs/01_Phase_by_Phase_Roadmap.md) and [verification status](docs/IMPLEMENTATION_STATUS.md).

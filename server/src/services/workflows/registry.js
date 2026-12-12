@@ -11,7 +11,7 @@ import { z } from 'zod';
 
 const draftOutput = z.object({ draft: z.string().nullable().optional() });
 const lessonOutput = z.object({ objective: z.string(), activity: z.string(), followUpQuestion: z.string() });
-const generalOutput = z.object({ clear: z.array(z.string()), standard: z.string().nullable(), nextQuestion: z.string() });
+const generalOutput = z.object({ clear: z.array(z.string()), standard: z.string().nullable(), nextQuestion: z.string().nullable() });
 const deliveryOutput = z.object({
   rows: z.array(z.object({
     item: z.string(), ordered: z.number().nullable(), received: z.number().nullable(), damaged: z.number().nullable(),
@@ -22,7 +22,7 @@ const deliveryOutput = z.object({
 
 const workflows = new Map([
   ['client-brief', {
-    title: 'Review a client brief',
+    title: 'Review a project brief',
     description: 'Clarify deliverables, responsibilities and dependencies, or compare a new request with approved scope.',
     startPath: '/projects/new',
     examples: ['Check the software scope for a clinic booking portal.'],
@@ -92,11 +92,11 @@ const workflows = new Map([
     followUp: 'Ask the reviewer which day and event each excerpt refers to until a decision is saved.',
   }],
   ['general', {
-    title: 'General review', description: 'Identify open questions and the material that needs clarification.',
-    examples: ['Check this account against the outcome I need.'],
-    excludes: 'External verification and specialist assurance.',
-    references: ['other', 'standard'], required: 'An account or a pasted reference.',
-    output: 'Supplied facts, standard, limits and next question.',
+    title: 'Review', description: 'Check supplied material for missing details, unclear statements, and conflicting information.',
+    examples: ['Please review these notes and flag anything I still need to confirm.'],
+    excludes: 'External verification.',
+    references: ['standard', 'other'], required: 'Spoken notes, typed notes or a pasted reference.',
+    output: 'Findings, source excerpts and follow-up questions.',
     tools: ['source-lookup', 'completeness-checklist'], schema: generalOutput, review: reviewGeneral,
     followUp: 'Ask for the intended outcome or standard when it affects the review.',
   }],

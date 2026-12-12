@@ -11,7 +11,7 @@ export function MicrophoneButton({
   duration = 0,
   onStart,
   onStop,
-  idleLabel = 'Tap to speak your client requirements',
+  idleLabel = 'Tap to record',
   inline = false,
   size = 'lg', // 'md' | 'lg'
 }) {

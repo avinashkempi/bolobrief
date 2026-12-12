@@ -160,7 +160,7 @@ export default function ScopeView() {
           )}
           {isApproved && (
             <ButtonLink to={`/projects/${id}/changes/new`} size="sm">
-              <Plus className="w-3.5 h-3.5" /> New Client Request
+              <Plus className="w-3.5 h-3.5" /> New request
             </ButtonLink>
           )}
         </div>
@@ -180,7 +180,7 @@ export default function ScopeView() {
         <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-sm px-4 py-3 text-sm text-[var(--status-success)] flex items-center gap-2.5">
           <Lock className="w-4 h-4 shrink-0" />
           <span>
-            <strong>Immutable Approved Baseline:</strong> Locked on <span className="font-mono text-xs">{scope.approved_at}</span>. Evaluate new asks via &ldquo;New Client Request&rdquo;.
+            <strong>Immutable Approved Baseline:</strong> Locked on <span className="font-mono text-xs">{scope.approved_at}</span>. Evaluate new asks via &ldquo;New request&rdquo;.
           </span>
         </div>
       )}

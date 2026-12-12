@@ -18,7 +18,7 @@ export function seedDemoData(db) {
   const transcript = getDemoTranscription('en-IN').text;
   const extraction = getDemoExtraction(transcript);
   const scope = getDemoScope();
-  const newReqText = 'The client now wants a multi-vendor marketplace with separate seller dashboards, product reviews, and improved mobile performance.';
+  const newReqText = 'Add a follow-up meeting after the update is shared.';
   const comparison = getDemoComparison(newReqText, scope);
 
   db.prepare(`
@@ -27,7 +27,7 @@ export function seedDemoData(db) {
   `).run(
     projectId,
     extraction.project_name,
-    'E-commerce platform for a Bengaluru textile business with UPI payments, GST invoicing, and WhatsApp order notifications.'
+    scope.project_overview
   );
 
   db.prepare(`
@@ -36,13 +36,13 @@ export function seedDemoData(db) {
   `).run(convoId, projectId);
 
   db.prepare(`
-    INSERT INTO messages (id, conversation_id, role, content, language)
-    VALUES (?, ?, 'user', ?, 'en-IN')
+    INSERT INTO messages (id, conversation_id, role, content, language, demo)
+    VALUES (?, ?, 'user', ?, 'en-IN', 1)
   `).run(userMsgId, convoId, transcript);
 
   db.prepare(`
-    INSERT INTO messages (id, conversation_id, role, content, language)
-    VALUES (?, ?, 'assistant', ?, 'en-IN')
+    INSERT INTO messages (id, conversation_id, role, content, language, demo)
+    VALUES (?, ?, 'assistant', ?, 'en-IN', 1)
   `).run(aiMsgId, convoId, extraction.follow_up_question);
 
   const insertReq = db.prepare(`
@@ -54,8 +54,8 @@ export function seedDemoData(db) {
   }
 
   db.prepare(`
-    INSERT INTO scope_versions (id, project_id, version, content, status, approved_at)
-    VALUES (?, ?, 1, ?, 'approved', datetime('now'))
+    INSERT INTO scope_versions (id, project_id, version, content, status, approved_at, demo)
+    VALUES (?, ?, 1, ?, 'approved', datetime('now'), 1)
   `).run(scopeId, projectId, JSON.stringify(scope));
 
   db.prepare(`
@@ -67,6 +67,7 @@ export function seedDemoData(db) {
     scopeId,
     newReqText,
     JSON.stringify({
+      demo: true,
       classifications: comparison.classifications,
       overall_assessment: comparison.overall_assessment,
     }),

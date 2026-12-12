@@ -24,15 +24,18 @@ async function smokeReview(provider) {
     const res = await fetch(`http://127.0.0.1:${server.address().port}/api/find-missing`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        selectedUseCaseId: 'project-quote',
-        input: 'Two maintenance visits at ₹4,500 each. Client supplies parts.',
+        input: 'The confirmed deadline for the update is Friday.',
+        references: [{ id: 'comparison', type: 'other', text: 'The confirmed deadline for the same update is Monday.' }],
       }),
     });
     const { review, error } = await res.json();
-    if (!res.ok || review?.execution?.provider !== provider || review?.output?.totals?.[0]?.amountMinor !== '900000') {
-      throw new Error(`Express quote smoke did not return a hosted ${provider} review with the expected subtotal (${error?.code || res.status}).`);
+    const conflict = review?.findings?.find(({ status, evidence }) => status === 'conflicting' &&
+      evidence.some(({ sourceId, quote }) => sourceId === 'input' && quote.includes('Friday')) &&
+      evidence.some(({ sourceId, quote }) => sourceId === 'reference:comparison' && quote.includes('Monday')));
+    if (!res.ok || review?.workflowId !== 'general' || review.execution?.provider !== provider || !conflict) {
+      throw new Error(`Express review did not return a hosted ${provider} finding citing both deadlines (${error?.code || res.status}).`);
     }
-    console.log(`[PASS] Express quote review used ${review.execution.provider} (${review.execution.model}) and returned ₹9,000.`);
+    console.log(`[PASS] Express review used ${review.execution.provider} (${review.execution.model}) and cited both conflicting deadlines.`);
   } finally {
     await new Promise(resolve => server.close(resolve));
     closeDatabase();
@@ -59,7 +62,7 @@ async function run() {
   } else {
     console.log(`[RUN]  LLM (${llmInfo.provider}:${llmInfo.model}) extraction test...`);
     const res = await llm.chatJSON(
-      buildExtractionPrompt('Need a 5-page React website with Razorpay UPI for ₹50,000 in 3 weeks.', 'en-IN'),
+      buildExtractionPrompt('Prepare a written update with the decisions and open questions in three weeks. Confirm who will review it.', 'en-IN'),
       { schema: ExtractionSchema }
     );
     if (res.success && res.parsed?.project_name) {

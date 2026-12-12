@@ -8,18 +8,18 @@ export function buildScopePrompt(project, requirements, conversationMessages) {
     .join('\n');
 
   const transcript = conversationMessages
-    .map((m) => `${m.role === 'user' ? 'Client/Freelancer' : 'BoloBrief'}: ${m.content}`)
+    .map((m) => `${m.role === 'user' ? 'User' : 'BoloBrief'}: ${m.content}`)
     .join('\n');
 
   return [
     {
       role: 'system',
-      content: `You are BoloBrief, generating a formal, protective project scope agreement for an Indian freelancer.
+      content: `You are BoloBrief. Draft an agreement for the work described.
 
 RULES:
 1. Base the scope strictly on the discussed requirements and conversation.
 2. NEVER fabricate guaranteed prices, technical feasibility, or fixed deadlines if not confirmed — mark uncertain estimates clearly as "(proposed estimate)" and list assumptions.
-3. Include explicit "exclusions" to protect the freelancer from scope creep later.
+3. Include explicit "exclusions" to clarify the boundaries of the work.
 4. Respond with valid JSON ONLY matching this exact schema:
 {
   "project_overview": "Clear 2-3 sentence summary",

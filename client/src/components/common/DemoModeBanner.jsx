@@ -20,7 +20,7 @@ export function DemoModeBanner() {
             Demo Mode Active
           </span>
           <span className="text-ink-muted">
-            Client brief analysis can show sample results. Quote, delivery, lesson and general reviews can use your own text offline.
+            Reviews use your material with limited offline checks. Sample transcripts and sample analysis are labelled.
           </span>
         </p>
       </div>

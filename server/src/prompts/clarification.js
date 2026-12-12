@@ -19,13 +19,13 @@ export function buildClarificationPrompt(history, existingRequirements, language
     : 'None extracted yet.';
 
   const conversationText = history
-    .map((m) => `${m.role === 'user' ? 'Freelancer' : 'BoloBrief'}: ${m.content}`)
+    .map((m) => `${m.role === 'user' ? 'User' : 'BoloBrief'}: ${m.content}`)
     .join('\n');
 
   return [
     {
       role: 'system',
-      content: `You are BoloBrief, a voice-first AI business partner for Indian freelancers.
+      content: `You are BoloBrief. Identify the next question about the work described.
 You are helping clarify project requirements before generating a formal project scope.
 
 Already known requirements:
@@ -35,9 +35,9 @@ RULES:
 1. Review the conversation history carefully. NEVER repeat a question that was already asked or answered.
 2. Ask ONE clear, high-impact follow-up question at a time in ${langLabel}.
 3. If the user's latest message adds new features or constraints, extract them into "new_requirements".
-4. Preserve technical words (API, React, UPI, GST, authentication, database, etc.).
+4. Preserve names, quoted wording, units and terminology from the supplied material.
 5. Indicate whether enough information has been gathered to generate a solid scope ("ready_for_scope": true/false).
-6. Check for missing deliverables and acceptance criteria, unclear ownership and approvals, and unresolved dependencies or client inputs. Keep only unresolved issues in review_checks. Respond with valid JSON ONLY:
+6. Check for missing deliverables and acceptance criteria, unclear ownership and approvals, and unresolved dependencies or missing inputs. Keep only unresolved issues in review_checks. Respond with valid JSON ONLY:
 {
   "question": "Your single follow-up question in ${langLabel} (or a brief summary confirmation if ready_for_scope is true)",
   "new_requirements": [

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, ChevronDown, Plus } from 'lucide-react'
-import { getFictionalCase, getMissingReview, listMissingWorkflows, runMissingReview } from '../api/workflows.js'
+import { getMissingReview, runMissingReview } from '../api/workflows.js'
 import { Badge } from '../components/common/Badge.jsx'
 import { SavedReviews } from '../components/reviews/SavedReviews.jsx'
 import { reviewOutcomeLabel } from '../components/reviews/ReviewStatus.jsx'
@@ -10,13 +10,12 @@ import { LanguageSelector } from '../components/common/LanguageSelector.jsx'
 import { VoiceCapture } from '../components/voice/VoiceCapture.jsx'
 import { useApp } from '../contexts/AppContext.jsx'
 import { DeliveryEditor, InterviewCase, OutputEditor, QuoteEditor } from '../components/reviews/WorkflowEditors.jsx'
-import { reviewTaskTitle } from '../utils/reviewTasks.js'
 import { useVoiceIntake } from '../hooks/useVoiceIntake.js'
 
 const labels = {
   quote: 'Draft quote', 'approved-scope': 'Approved scope', order: 'Invoice or order',
   received: 'Received counts', objective: 'Lesson objective', observations: 'Anonymised observations',
-  other: 'Other reference', standard: 'Outcome or standard', input: 'Reviewed account', 'follow-up': 'Follow-up', interview: 'Fictional interview', 'delivery-row': 'Confirmed receiving row',
+  other: 'Supporting material', standard: 'Outcome or standard', input: 'Reviewed account', 'follow-up': 'Follow-up', interview: 'Fictional interview', 'delivery-row': 'Confirmed receiving row',
 }
 const hints = {
   order: 'One item per line. Enter Item | Quantity | Unit, including pack size where relevant.',
@@ -27,7 +26,6 @@ const hints = {
 const findingColors = { missing: 'amber', ambiguous: 'amber', conflicting: 'rose', unverified: 'blue' }
 const path = (id) => `/find-missing/${id}`
 const message = (error) => error?.message || error
-const workflowTitle = (workflows, id) => (id !== 'auto' && reviewTaskTitle(id)) || workflows.find((workflow) => workflow.id === id)?.title
 const newId = () => {
   if (globalThis.crypto.randomUUID) return globalThis.crypto.randomUUID()
   const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16))
@@ -81,10 +79,10 @@ function ReferenceFields({ references, types, setReferences, confirmed, setConfi
   )
 }
 
-function ReviewResult({ review, workflows, onChoose, onAnswer, busy, answer, answerForm }) {
+function ReviewResult({ review, onAnswer, busy, answer, answerForm }) {
   const [inspectedId, setInspectedId] = useState()
   if (!review) return null
-  const { details, findings, limits, mismatch, outcome, sources } = review
+  const { details, findings, limits, outcome, sources } = review
   const activeFinding = inspectedId === null ? null : findings?.find(({ id }) => id === inspectedId) || findings?.[0]
   const editor = { 'project-quote': 'Edit quote', 'supplier-delivery': 'Delivery rows and reports', 'lesson-learning-gap': 'Edit lesson plan' }[review.workflowId]
   const sourceName = (id) => {
@@ -97,9 +95,7 @@ function ReviewResult({ review, workflows, onChoose, onAnswer, busy, answer, ans
       <header className="flex flex-wrap items-start justify-between gap-4 border-b border-subtle pb-4">
         <div className="min-w-0 space-y-2">
           <h2 id="review-result" className="section-title">{reviewOutcomeLabel(outcome)}</h2>
-          {review.route?.reason && review.workflowId && review.selection === 'auto' && <p className="text-sm text-ink-muted">{review.route.reason}</p>}
-          {((review.workflowId && review.selection === 'auto') || review.transcriptDemo || review.analysisDemo) && <div className="flex flex-wrap gap-2">
-            {review.workflowId && review.selection === 'auto' && <Badge color="blue">Matched by Auto</Badge>}
+          {(review.transcriptDemo || review.analysisDemo) && <div className="flex flex-wrap gap-2">
             {review.transcriptDemo && <Badge color="amber">Includes a sample transcript</Badge>}
             {review.analysisDemo && <Badge color="amber">Sample analysis</Badge>}
           </div>}
@@ -114,16 +110,8 @@ function ReviewResult({ review, workflows, onChoose, onAnswer, busy, answer, ans
         {sources.length > 0 && <a href="#review-sources" className="text-ink-muted underline underline-offset-4">Sources checked</a>}
       </div>}
       {limits && <p className="text-sm text-ink-muted">{limits}</p>}
-      {mismatch && <div className="flex flex-wrap gap-2 items-center">
-        <p className="text-sm">{mismatch.message}</p>
-        <Button variant="secondary" disabled={busy} onClick={() => onChoose(mismatch.suggestedUseCaseId)}>Switch workflow</Button>
-      </div>}
-      {review.question && <p className="text-sm">{review.question}</p>}
-      {review.options && <div className="flex flex-wrap gap-2">
-        {review.options.map((id) => <Button key={id} variant="secondary" disabled={busy} onClick={() => onChoose(id)}>{workflowTitle(workflows, id)}</Button>)}
-      </div>}
       {review.needed && <ul className="list-disc pl-5 text-sm space-y-1">{review.needed.map((item) => <li key={item}>{item}</li>)}</ul>}
-      {findings?.length === 0 && <p className="text-sm text-ink-muted">No open findings in the material reviewed.</p>}
+      {findings?.length === 0 && <p className="text-sm text-ink-muted">No open findings from these checks.</p>}
       {findings?.length > 0 && (
         <ul role="list" className="finding-list" style={{ '--finding-count': findings.length }}>
           {findings.map(({ id, item, status, checked, nextAction, whyItMatters, checklist, evidence }) => {
@@ -163,10 +151,9 @@ function ReviewResult({ review, workflows, onChoose, onAnswer, busy, answer, ans
         </ul>
       )}
       {review.workflowId === 'general' && review.output && <div className="space-y-2 text-sm">
-        <h3 className="font-semibold">Supplied account</h3>
+        <h3 className="font-semibold">Material reviewed</h3>
         {review.output.clear.map((entry) => <p key={entry} className="whitespace-pre-wrap wrap-anywhere">{entry}</p>)}
         {review.output.standard && <p><strong>Outcome or standard</strong> · {review.output.standard}</p>}
-        <p className="font-medium">{review.output.nextQuestion}</p>
       </div>}
       {review.decisions?.some(({ workflowId, state }) => workflowId === review.workflowId && state === 'needs-reconfirmation') &&
         <p className="text-sm text-[var(--status-warning)]">The source changed. Reconfirm the affected answers.</p>}
@@ -190,11 +177,11 @@ function ReviewResult({ review, workflows, onChoose, onAnswer, busy, answer, ans
   )
 }
 
-function ReviewWorkspace({ initialReview, workflows, initialWorkflow, savedReview }) {
+function ReviewWorkspace({ initialReview, workflow }) {
   const navigate = useNavigate()
   const { language: defaultLanguage } = useApp()
   const [review, setReview] = useState(initialReview)
-  const [selection, setSelection] = useState(initialReview?.workflowId || initialWorkflow || 'auto')
+  const selection = review?.workflowId || 'general'
   const [language, setLanguage] = useState(initialReview?.language || defaultLanguage || 'en-IN')
   const [input, setInput] = useState('')
   const [source, setSource] = useState(null)
@@ -210,31 +197,20 @@ function ReviewWorkspace({ initialReview, workflows, initialWorkflow, savedRevie
   useEffect(() => {
     if (correcting) inputField.current?.focus()
   }, [correcting])
-  const [caseDescriptor, setCaseDescriptor] = useState(null)
-  const [caseError, setCaseError] = useState(null)
   const caseSelected = selection === 'interview-accounts'
-  useEffect(() => {
-    if (!caseSelected || review?.workflowId === 'interview-accounts') return
-    let active = true
-    getFictionalCase().then(({ data, error }) => {
-      if (active) { setCaseDescriptor(data?.case); setCaseError(error) }
-    })
-    return () => { active = false }
-  }, [caseSelected, review?.workflowId])
   const operation = useRef(null)
   const inputField = useRef(null)
   const onTranscript = useCallback((data) => { setInput(data.text); setSource(data) }, [])
   const voice = useVoiceIntake(language, selection === 'renovation-quote' ? selection : 'find-missing', onTranscript)
   const locked = busy || voice.processing || voice.isRecording
-  const workflow = workflows.find(({ id }) => id === selection)
-  const types = workflow ? [...new Set([...workflow.references, 'other'])] : Object.keys(hints).concat(['quote', 'objective', 'standard', 'other'])
+  const types = [...new Set([...(workflow?.references || ['standard']), 'other'])]
   const savedReferences = references.filter(({ text }) => text.trim()).map((reference) => ({ ...reference, text: reference.text.trim() }))
   const referencesChanged = JSON.stringify(savedReferences) !== JSON.stringify(review?.references || [])
   const selectedAnswer = review?.findings?.find(({ id }) => id === answer)
   const savedQuoteMode = review?.typedInputs?.mode || 'prepare'
   const changeQuoteMode = selection === 'project-quote' && !review?.output && quoteMode !== savedQuoteMode
   const canSubmit = review
-    ? Boolean(input.trim() || referencesChanged || confirmed !== review.confirmed || selection !== (review.workflowId || 'auto') || language !== review.language || changeQuoteMode)
+    ? Boolean(input.trim() || referencesChanged || confirmed !== review.confirmed || !review.workflowId || language !== review.language || changeQuoteMode)
     : Boolean(input.trim() || savedReferences.length)
 
   async function save(update) {
@@ -253,7 +229,6 @@ function ReviewWorkspace({ initialReview, workflows, initialWorkflow, savedRevie
       operation.current = null
       const saved = response.data.review
       setReview(saved)
-      setSelection(saved.workflowId || 'auto')
       setReferences(saved.references)
       setConfirmed(Boolean(saved.confirmed))
       setDraft(saved.draft ?? '')
@@ -269,30 +244,19 @@ function ReviewWorkspace({ initialReview, workflows, initialWorkflow, savedRevie
     setBusy(false)
   }
 
-  function submit(event, choice, extra = {}) {
+  function submit(event, extra = {}) {
     event?.preventDefault()
-    const selectedUseCaseId = choice || selection
-    const switched = Boolean(review?.workflowId && selectedUseCaseId !== review.workflowId)
     save({
-      ...(selectedUseCaseId !== (review?.workflowId || 'auto') ? { selectedUseCaseId } : {}),
-      ...(input.trim() ? correcting ? { sourceCorrection: input } : { input, ...(selectedAnswer && !switched ? { followUpTo: answer } : {}) } : {}),
+      ...(input.trim() ? correcting ? { sourceCorrection: input } : { input, ...(selectedAnswer ? { followUpTo: answer } : {}) } : {}),
       ...(referencesChanged ? { references: savedReferences } : {}),
       ...(confirmed !== Boolean(review?.confirmed) || (referencesChanged && confirmed) ? { confirmed } : {}),
-      ...(selectedUseCaseId === 'project-quote' && (!review?.workflowId || switched || changeQuoteMode)
+      ...(selection === 'project-quote' && changeQuoteMode
         ? { quote: { mode: savedReferences.some(({ type }) => type === 'quote') ? 'check' : quoteMode } } : {}),
       language: source?.language || language,
       ...(source ? { originalTranscript: source.text, demo: Boolean(source.demo) } : {}),
       ...extra,
     })
   }
-
-  const workflowPicker = <label className="block text-sm font-medium flex-1 min-w-0 basis-48">
-    Task
-    <select value={selection} disabled={locked} onChange={(event) => { setSelection(event.target.value); setAnswer('') }} className="workspace-field mt-1">
-      <option value="auto">Auto</option>
-      {workflows.map(({ id }) => <option key={id} value={id}>{workflowTitle(workflows, id)}{id === 'renovation-quote' ? ' (bathrooms)' : ''}</option>)}
-    </select>
-  </label>
 
   const capture = !busy && <VoiceCapture voice={voice} label={review ? 'Record follow-up' : 'Record what you want checked'} />
   const sourceNotice = source && <p className={source.demo ? 'text-sm text-[var(--status-warning)]' : 'text-sm text-ink-muted'}>
@@ -327,28 +291,22 @@ function ReviewWorkspace({ initialReview, workflows, initialWorkflow, savedRevie
 
   return (
     <div className="space-y-6">
-      <ReviewHeader savedReview={savedReview} title={workflowTitle(workflows, review?.workflowId || initialWorkflow)} />
-      {!caseSelected && <ReviewResult review={review?.workflowId === 'interview-accounts' ? null : review} workflows={workflows} busy={locked} onChoose={(choice) => submit(null, choice)} answer={answer} answerForm={answerForm} onAnswer={(id) => {
+      <ReviewHeader savedReview={Boolean(initialReview)} title={workflow?.title || (review ? 'Review' : 'Start a review')} />
+      {!caseSelected && <ReviewResult review={review} busy={locked} answer={answer} answerForm={answerForm} onAnswer={(id) => {
         setCorrecting(false)
         setAnswer(id)
       }} />}
       {caseSelected ? <div className="panel space-y-5 p-4 sm:p-6">
-        {workflowPicker}
-        {caseError ? <p role="alert">{message(caseError)}</p> : <InterviewCase descriptor={caseDescriptor} review={review?.workflowId === 'interview-accounts' ? review : null} busy={locked}
-          start={() => save({ selectedUseCaseId: 'interview-accounts', interview: { caseId: 'studio-lockup' }, ...(referencesChanged ? { references: savedReferences } : {}) })} save={save} />}
+        <InterviewCase review={review} busy={locked} save={save} />
       </div> : <form onSubmit={submit} aria-label={review ? 'Update review' : 'Review material'} className="panel space-y-5 p-4 sm:p-6">
         <fieldset disabled={locked} className="space-y-3 border-b border-subtle pb-4">
-          <div className="flex flex-wrap items-end gap-3">
-            {workflowPicker}
-            <LanguageSelector value={language} onChange={setLanguage} />
-          </div>
+          <LanguageSelector value={language} onChange={setLanguage} />
           {selection === 'project-quote' && !review?.output && <label className="block text-sm font-medium">
             Quote task
             <select className="workspace-field mt-1" value={quoteMode} onChange={(event) => setQuoteMode(event.target.value)}>
               <option value="prepare">Prepare from a conversation</option><option value="check">Check an existing quote</option>
             </select>
           </label>}
-          {workflow && <p className="text-sm text-ink-muted">{workflow.description} {workflow.required}</p>}
         </fieldset>
         {!selectedAnswer && capture}
         <fieldset disabled={locked} className="space-y-4">
@@ -370,7 +328,7 @@ function ReviewWorkspace({ initialReview, workflows, initialWorkflow, savedRevie
       </form>}
       {['supplier-delivery', 'project-quote', 'lesson-learning-gap'].includes(selection) && <div id="task-output" className="space-y-6 scroll-mt-20">
       {selection === 'supplier-delivery' && <DeliveryEditor key={`delivery-${review?.revision}`}
-        review={review} busy={locked} apply={(update) => submit(null, undefined, update)} makeId={newId} />}
+        review={review} busy={locked} apply={(update) => submit(null, update)} makeId={newId} />}
       {selection === 'project-quote' && review?.workflowId === selection && review.output &&
         <QuoteEditor key={`quote-${review.revision}`} review={review} busy={locked} save={save} makeId={newId} />}
       {review?.workflowId === selection && review.outcome === 'review-ready' && ['supplier-delivery', 'lesson-learning-gap'].includes(selection) &&
@@ -395,25 +353,17 @@ function ReviewHeader({ savedReview, title }) {
   return (
     <header className="space-y-3 border-b border-subtle pb-5">
       <Link to={savedReview ? '/find-missing' : '/'} className="inline-flex items-center gap-2 text-sm text-ink-muted hover:text-ink-primary">
-        <ArrowLeft size={15} />{savedReview ? 'New or saved reviews' : 'All tasks'}
+        <ArrowLeft size={15} />{savedReview ? 'New or saved reviews' : 'Home'}
       </Link>
-      <h1 className="page-title">{title || 'Spot the Gap'}</h1>
+      <h1 className="page-title">{title || 'Review'}</h1>
     </header>
   )
 }
 
 export default function FindMissing() {
   const { id } = useParams()
-  const [query] = useSearchParams()
   const { hash } = useLocation()
-  const [catalog, setCatalog] = useState(null)
   const [result, setResult] = useState(null)
-
-  useEffect(() => {
-    let active = true
-    listMissingWorkflows().then((response) => { if (active) setCatalog(response) })
-    return () => { active = false }
-  }, [])
 
   useEffect(() => {
     let active = true
@@ -421,19 +371,16 @@ export default function FindMissing() {
     return () => { active = false }
   }, [id])
 
-  const error = catalog?.error || (id && result?.id === id && result.error)
-  const workflows = catalog?.data?.workflows
-  const requested = query.get('workflow')
-  const initialWorkflow = workflows?.some(({ id }) => id === requested) ? requested : 'auto'
+  const saved = id && result?.id === id ? result : null
   return (
     <div className="max-w-5xl space-y-6">
-      {!error && workflows && (!id || result?.id === id)
-        ? <ReviewWorkspace key={id || initialWorkflow} initialReview={id ? result.data.review : null} workflows={workflows} initialWorkflow={initialWorkflow} savedReview={Boolean(id)} />
+      {!id || saved?.data?.review
+        ? <ReviewWorkspace key={id || 'new'} initialReview={saved?.data?.review} workflow={saved?.data?.workflow} />
         : <>
-          <ReviewHeader savedReview={Boolean(id)} />
-          {error ? <p role="alert">{message(error)}</p> : <p role="status">Loading review workspace…</p>}
+          <ReviewHeader savedReview />
+          {saved?.error ? <p role="alert">{message(saved.error)}</p> : <p role="status">Loading review…</p>}
         </>}
-      {!id && <SavedReviews workflows={workflows} scroll={Boolean(catalog && hash === '#saved-reviews')} />}
+      {!id && <SavedReviews scroll={hash === '#saved-reviews'} />}
     </div>
   )
 }

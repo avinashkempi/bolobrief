@@ -2,20 +2,19 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
 import { listMissingReviews, listReviews, renovationWorkflow } from '../../api/workflows.js'
-import { reviewTaskTitle } from '../../utils/reviewTasks.js'
 import { Badge } from '../common/Badge.jsx'
 import { ButtonLink } from '../common/Button.jsx'
 import { ReviewStatus } from './ReviewStatus.jsx'
 
-export function SavedReviews({ recent = false, scroll = false, workflows = [] }) {
+export function SavedReviews({ recent = false, scroll = false }) {
   const [shared, setShared] = useState(null)
-  const [bathrooms, setBathrooms] = useState(null)
+  const [older, setOlder] = useState(null)
   const id = recent ? 'recent-reviews' : 'saved-reviews'
 
   useEffect(() => {
     let active = true
     listMissingReviews().then((response) => { if (active) setShared(response) })
-    listReviews(renovationWorkflow).then((response) => { if (active) setBathrooms(response) })
+    listReviews(renovationWorkflow).then((response) => { if (active) setOlder(response) })
     return () => { active = false }
   }, [])
 
@@ -27,17 +26,16 @@ export function SavedReviews({ recent = false, scroll = false, workflows = [] })
     ...(shared?.data?.reviews || []).map((review) => ({
       ...review,
       to: `/find-missing/${review.reviewId}`,
-      title: review.workflowId === 'interview-accounts' ? 'Fictional interview review'
-        : review.input?.slice(0, 90) || reviewTaskTitle(review.workflowId) || workflows.find(({ id }) => id === review.workflowId)?.title || 'Review',
+      title: review.input?.slice(0, 90) || 'Review',
     })),
-    ...(bathrooms?.data?.reviews || []).map((review) => ({
+    ...(older?.data?.reviews || []).map((review) => ({
       ...review,
       to: `/workflows/${renovationWorkflow}/${review.id}`,
-      bathroom: true,
+      older: true,
     })),
   ].sort((a, b) => b.updated_at.localeCompare(a.updated_at))
-  const loading = !shared || !bathrooms
-  const error = shared?.error || bathrooms?.error
+  const loading = !shared || !older
+  const error = shared?.error || older?.error
 
   return (
     <section id={id} aria-labelledby={`${id}-title`} className="panel panel-muted scroll-mt-20">
@@ -54,8 +52,8 @@ export function SavedReviews({ recent = false, scroll = false, workflows = [] })
             <Link to={review.to} className="group flex items-center gap-3 px-4 py-3 hover:bg-elevated focus-visible:-outline-offset-3">
               <div className="min-w-0 space-y-1.5">
                 <p className="wrap-anywhere text-sm font-semibold">{review.title}</p>
-                {review.bathroom
-                  ? <div className="flex flex-wrap gap-1.5"><Badge>Bathroom review</Badge>{Boolean(review.demo) && <Badge color="amber">Sample</Badge>}</div>
+                {review.older
+                  ? <div className="flex flex-wrap gap-1.5"><Badge>Saved review</Badge>{Boolean(review.demo) && <Badge color="amber">Sample</Badge>}</div>
                   : <ReviewStatus outcome={review.outcome} sample={review.demo} />}
               </div>
               <ArrowRight size={15} aria-hidden="true" className="ml-auto shrink-0 text-ink-muted group-hover:text-ink-primary" />

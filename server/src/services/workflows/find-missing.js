@@ -1,7 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { getDb } from '../../db/schema.js';
 import { getWorkflow, workflowContracts } from './registry.js';
-import { detectMismatch, routeReview } from './review-router.js';
 import { fictionalCase } from './interview.js';
 import { reviewInput, validateFindings } from './review-contract.js';
 
@@ -128,7 +127,7 @@ async function applyReview(body, fingerprint) {
     const route = explicit ? { workflowId: selectedUseCaseId,
       reason: selectedUseCaseId === previous?.workflowId ? previous.route?.reason : 'You selected this task.' }
       : !switchWorkflow && previous?.workflowId ? { workflowId: previous.workflowId, reason: previous.route?.reason }
-        : await routeReview([input, ...followUps.map(({ text }) => text), previous && body.input].filter(Boolean).join('\n'), references, language);
+        : { workflowId: 'general' };
     const { workflowId } = route;
     if (Object.entries(typed).some(([id, value]) => value && id !== workflowId)) {
       throw failure(400, 'VALIDATION_ERROR', 'These fields belong to a different workflow.');
@@ -176,8 +175,9 @@ async function applyReview(body, fingerprint) {
       if (!sourceHistory.some(({ sourceId, sourceRevision }) => sourceId === old.sourceId && sourceRevision === (old.sourceRevision || 1)))
         sourceHistory.push({ ...old, sourceRevision: old.sourceRevision || 1 });
     }
-    const relevant = sources.filter(({ kind }) => caseSnapshot ? kind === 'interview' :
-      kind === 'input' || kind === 'delivery-row' || workflow?.references.includes(kind));
+    const usesSource = (id, kind) => id === 'general' || kind === 'input' || kind === 'delivery-row' ||
+      getWorkflow(id)?.references.includes(kind);
+    const relevant = sources.filter(({ kind }) => caseSnapshot ? kind === 'interview' : usesSource(workflowId, kind));
     const sourceSignature = createHash('sha256').update(JSON.stringify(relevant.map(({ sourceId, text, kind }) => [sourceId, text, kind]))).digest('hex');
     const sourceChanged = Boolean(scoped && (scoped.sourceSignature ? scoped.sourceSignature !== sourceSignature : (body.references || sourceCorrection)));
     const decisionTime = new Date().toISOString();
@@ -188,7 +188,6 @@ async function applyReview(body, fingerprint) {
     })) : previous?.decisions || [];
     const decisions = priorDecisions.map((decision) => {
       if (decision.state !== 'answered') return decision;
-      const scope = getWorkflow(decision.workflowId);
       const ids = new Map(sources.map((entry) => [entry.sourceId, entry]));
       const staleEvidence = decision.sources.some(({ id, digest }) => {
         const source = ids.get(id);
@@ -196,7 +195,7 @@ async function applyReview(body, fingerprint) {
         return !source || sourceDigest(source) !== digest;
       });
       const newRelevant = !decision.targeted && sources.some((source) =>
-        (source.kind === 'input' || scope?.references.includes(source.kind)) && !decision.sources.some(({ id }) => id === source.sourceId));
+        usesSource(decision.workflowId, source.kind) && !decision.sources.some(({ id }) => id === source.sourceId));
       return staleEvidence || newRelevant ? { ...decision, state: 'needs-reconfirmation', reopenedAt: decisionTime } : decision;
     });
     if (previous && body.input) {
@@ -254,8 +253,6 @@ async function applyReview(body, fingerprint) {
       const result = !context.input && ['client-brief', 'renovation-quote', 'renovation-scope'].includes(workflowId)
         ? { needed: [workflow.required] }
         : await workflow.review(context);
-      const mismatch = !caseSnapshot && detectMismatch(workflowId, input, references);
-      if (mismatch) state.mismatch = mismatch;
       if (result.needed) Object.assign(state, result, { outcome: 'more-input-needed',
         draft: scoped?.draft, draftEdited: scoped?.draftEdited, generatedDraft: scoped?.generatedDraft });
       else {

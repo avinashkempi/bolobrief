@@ -6,7 +6,7 @@
 
 ## 1. System Overview & Architecture Diagram
 
-BoloBrief is a local-first voice and text review workspace. It compares client requests with approved project scope and checks bathroom renovation notes against a checklist and optional quote. The shared Find the Missing workspace also supports delivery, lesson and general reviews. The Spot the Gap roadmap extends this installed application.
+Spot the Gap is a local-first voice and text workspace. It uses a single review for new material, with evidence-backed findings and follow-up answers. Projects retain approved scope and change history.
 
 ### High-Level Components
 
@@ -65,7 +65,7 @@ flowchart TB
 
 ---
 
-## Workflow selection and handlers
+## Compatibility endpoints for previous reviews
 
 `GET /api/workflows` lists the two task IDs and their frontend entry routes from `server/src/services/workflows/registry.js`. The chosen task determines the route. The provider orchestrator continues to handle model availability, retries and demo fallback.
 
@@ -74,13 +74,9 @@ flowchart TB
 | `client-brief` | Existing project, conversations, scope and change routes. Intake and clarification ask about deliverables, responsibilities and dependencies. Changes use the latest approved project scope and cite the applicable scope references. | Existing project records and immutable scope snapshots. New assistant messages store `review_checks` and `demo`; user messages can store the original transcript and demo flag. |
 | `renovation-quote` | `services/workflows/bathroom.js` checks the notes and optional quote against the bathroom checklist and returns short excerpts with source labels and questions. | `workflow_reviews` stores immutable input snapshots and findings, the latest confirmations and editable draft, and a revision. |
 
-The generic review API uses `/api/workflows/:workflowId/reviews` for list and create, `/reviews/:id` for read and patch within that workflow, and `/api/workflows/:workflowId/sample` for demo notes. A patch carries the revision and either confirmed answers or draft text. A stale revision returns `409 REVISION_CONFLICT`. Confirming answers rebuilds the draft with the stored checklist and unanswered questions. Direct draft edits save as user-authored text. Project exports remain scoped to the selected project and the confirmed local data wipe clears both record types.
+The older dedicated review API uses `/api/workflows/:workflowId/reviews` for list and create, `/reviews/:id` for read and patch within that workflow, and `/api/workflows/:workflowId/sample` for demo notes. A patch carries the revision and either confirmed answers or draft text. A stale revision returns `409 REVISION_CONFLICT`. Confirming answers rebuilds the draft with the stored checklist and unanswered questions. Direct draft edits save as user-authored text. Project exports remain scoped to the selected project and the confirmed local data wipe clears both record types.
 
 `client/src/hooks/useVoiceIntake.js` shares recording, transcription, error handling and the original transcript callback across new briefs, clarification, change requests and site notes. Users can correct the transcription or enter text directly. The bathroom rules match English phrases and compare excerpts conservatively. Users review differences in wording and confirm the actual agreement.
-
-## Planned Spot the Gap orchestration
-
-Extend the current `findMissing(request)` service as the coordinator. Its registry dispatches to one specialist per review turn. Restrict the router to task metadata and relevant excerpts. Pass workflow-scoped sources and confirmed facts to the specialist, then run deterministic evidence checks, calculations, draft rendering and revision-guarded persistence. The project APIs retain authority over approvals. The proposed contracts, storage changes, case fixture and tool permissions are specified in the [workflow requirements](02_Functional_Requirements_and_Data_Model.md). Agent handoffs, release gates and UI sequence are in the [release plan](01_Phase_by_Phase_Roadmap.md).
 
 ## 2. Frontend Structure, Components, Routing & State Management
 
@@ -93,14 +89,14 @@ All routes are wrapped in `AppShell` (`client/src/components/layout/AppShell.jsx
 
 | Path | Page Component | Purpose |
 |---|---|---|
-| `/` | `client/src/pages/Dashboard.jsx` | Task selection, saved renovation reviews and recent client projects |
-| `/projects` | `client/src/pages/Dashboard.jsx` | Client project library |
-| `/workflows/renovation-quote/new` | `client/src/pages/RenovationReview.jsx` | Capture, verify and check bathroom site notes |
+| `/` | `client/src/pages/Dashboard.jsx` | Start a review, reopen saved reviews and see recent projects |
+| `/projects` | `client/src/pages/Dashboard.jsx` | Project library |
+| `/workflows/renovation-quote/new` | Redirect | Open the shared review composer |
 | `/workflows/renovation-quote/:id` | `client/src/pages/RenovationReview.jsx` | Review evidence, save confirmations and edit the draft |
 | `/projects/new` | `client/src/pages/NewProject.jsx` | Voice recording / text intake, STT transcription, transcript review, project creation |
 | `/projects/:id` | `client/src/pages/ProjectView.jsx` | Multi-turn clarification conversation, extracted requirements list, scope generation trigger |
 | `/projects/:id/scope` | `client/src/pages/ScopeView.jsx` | View/edit draft scope, approve immutable baseline, view version history |
-| `/projects/:id/changes/new` | `client/src/pages/ChangeRequest.jsx` | Submit new client request, view scope-creep analysis, approve/reject change request |
+| `/projects/:id/changes/new` | `client/src/pages/ChangeRequest.jsx` | Submit a change request, compare it with approved scope, approve/reject change request |
 | `/find-missing/:id?` | `FindMissing.jsx` | Shared workflow intake, follow-up, draft and reopen |
 | `/review/:token` | `ReviewPage.jsx` | Stakeholder review of a linked scope |
 | `/settings` | `client/src/pages/Settings.jsx` | Language preference, TTS provider selection, voice-cloning reference upload, demo mode toggle, service health, data clear |
@@ -487,17 +483,17 @@ flowchart LR
 
 ## Spot the Gap reviews
 
-The React workspace uses `/find-missing/:id?` and the existing Express coordinator. The five homepage actions are independent of the eight registered specialist IDs. The `client-brief`, `renovation-quote` and `renovation-scope` adapters remain callable alongside `project-quote`, `supplier-delivery`, `lesson-learning-gap`, `interview-accounts` and `general`.
+The React workspace uses `/find-missing/:id?` and the existing Express coordinator. New reviews and requests with no selection or `auto` use the `general` handler. Explicit legacy API selections remain callable and saved reviews keep their recorded handler.
 
 | Route | Contract |
 |---|---|
-| `GET /api/find-missing/workflows` | Specialist purpose, examples, exclusions, source roles, required inputs by mode, permitted application tools, JSON output schema, follow-up and stop conditions. |
+| `GET /api/find-missing/workflows` | Shared review contract and supported reference types. |
 | `GET /api/find-missing/fictional-case` | Read-only descriptor of the versioned fictional studio case. |
 | `POST /api/find-missing` | Validates intake, selected task and workflow inputs. Returns the existing `{ review }` envelope for initial intake, routing, follow-up, source correction, draft and output editing, and reviewer decisions. |
-| `GET /api/find-missing/reviews` and `GET /api/find-missing/reviews/:id` | List and reopen shared review snapshots. |
+| `GET /api/find-missing/reviews` and `GET /api/find-missing/reviews/:id` | List and reopen review snapshots. The detail response also includes the contract for the saved review. |
 | `GET /api/workflows` and `/api/workflows/renovation-quote/reviews` | Existing legacy catalog and dedicated bathroom store. |
 
-The coordinator preserves explicit selection and offers a switch for a clear mismatch. Auto checks intended output and reference roles, asks one question for several matches, and invokes hosted classification when local cues are inconclusive. Unsupported requests can continue in general review. A classification failure offers the manual picker. The fictional case always starts from the built-in source. Each specialist receives the applicable references, corrected account, current workflow answers and question. Hosted reasoning receives the attributed excerpts. Original transcripts stay in review storage.
+The shared review uses corrected notes, attributed references, confirmed answers and an optional standard. Hosted inference asks focused questions in the selected language. The offline rules check explicit uncertainty and repeated field labels, including those in a supplied standard. Findings about conflicts in hosted output cite both passages. Original transcripts stay in review storage.
 
 | Specialist | Typed data and application-owned checks |
 |---|---|

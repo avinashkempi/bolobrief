@@ -60,7 +60,7 @@ export function ChangeAnalysis({ change, approvedScope }) {
 
         <div className="bg-canvas border border-subtle rounded-sm p-3.5 text-sm text-ink-primary">
           <span className="font-mono text-[10px] uppercase tracking-widest text-ink-muted block mb-1">
-            Client Request
+            Request
           </span>
           &ldquo;{original_text}&rdquo;
         </div>
@@ -89,7 +89,7 @@ export function ChangeAnalysis({ change, approvedScope }) {
                     {requirement.description || requirement.title}
                   </blockquote>
                 ))}
-              <p className="text-xs text-ink-primary"><strong>Confirm</strong> {item.confirm || `Check “${item.aspect}” with the client against the cited scope and agree what should be included.`}</p>
+              <p className="text-xs text-ink-primary"><strong>Confirm</strong> {item.confirm || `Check “${item.aspect}” against the cited scope and agree what should be included.`}</p>
             </div>
           ))}
         </div>

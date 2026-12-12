@@ -16,6 +16,12 @@ Record durable decisions here so the agent does not repeatedly revisit settled c
 
 ## Architecture & Security Decisions
 
+### DEC-018 — One review for all new material
+
+- **Date** 2026-12-12
+- **Decision** Use one gap check for new voice and text reviews with optional references. Remove automatic task classification and specialist entry points from the React app.
+- **Consequences** The existing shared coordinator still stores attributed sources and answers. Saved records keep their handlers and IDs. Older clients can explicitly call specialist APIs, and project and stakeholder URLs retain their original records. This supersedes the review selection and homepage decisions in DEC-011 and DEC-014.
+
 ### DEC-017 — Split hosted API key usage by workload
 
 - **Date** 2026-12-11

@@ -130,14 +130,14 @@ test('lesson evidence, editable activity and check, and continuing general revie
   const edited = await post({ ...next(lesson), edits: { activity: 'Use equal paper strips.', followUpQuestion: 'Which piece is bigger?' } });
   assert.deepEqual((await reopen(edited)).edits, edited.edits);
   const first = await post({ input: 'Review my hiking packing list.' });
-  assert.deepEqual(first.options, ['general']);
+  assert.equal(first.workflowId, 'general');
   const general = await post({ ...next(first), selectedUseCaseId: 'general', references: [reference('standard', 'Two-day trip with rain')] });
   assert.equal(general.output.standard, 'Two-day trip with rain');
   assert.equal(general.input, first.input);
   const switched = await post({ ...next(general), selectedUseCaseId: 'project-quote' });
   assert.deepEqual(switched.references, general.references);
   assert.equal(switched.input, first.input);
-  assert.ok(switched.routeHistory.length >= 3);
+  assert.equal(switched.routeHistory.length, 3);
 });
 
 test('fictional review records confirm, reject and leave-open history exactly once', async () => {
@@ -159,38 +159,71 @@ test('fictional review records confirm, reject and leave-open history exactly on
   await post({ selectedUseCaseId: 'interview-accounts', input: 'A real account', interview: { caseId: 'studio-lockup' } }, 400);
 });
 
-test('24 deterministic routing fixtures cover explicit, auto, ambiguous, unsupported and multilingual input', async () => {
-  const fixtures = [
-    ['Prepare a software quote for a booking portal.', 'project-quote'],
-    ['Prepare a design quote for three concepts.', 'project-quote'],
-    ['Two maintenance visits at ₹4,500 each.', 'project-quote'],
-    ['Installation notes', 'project-quote', { references: [reference('quote', 'Install shelf for ₹7,500.')] }],
-    ['Please check this client brief for a booking portal.', 'client-brief'],
-    ['Add another role to the portal.', 'client-brief', { references: [reference('approved-scope', 'One role approved.')] }],
-    ['Retile two bathrooms.', 'renovation-quote'],
-    ['Kitchen renovation, owner supplies paint.', 'renovation-scope'],
-    ['The supplier delivered 20 boxes out of 24 ordered.', 'supplier-delivery'],
-    ['Received 20 boxes of tile.', 'supplier-delivery', { references: [reference('order', 'tile | 24 | boxes')] }],
-    ['Lesson objective: compare halves and thirds.', 'lesson-learning-gap'],
-    ['Check this classroom work sample.', 'lesson-learning-gap'],
-    ['Which details match in the fictional interview case?', ['interview-accounts']],
-    ['Can you check the scope before I send it?', ['client-brief', 'renovation-scope']],
-    ['The order received is short. Can you prepare a quote?', ['project-quote', 'supplier-delivery']],
-    ['Audit the software portal.', 'renovation-quote', { selectedUseCaseId: 'renovation-quote' }],
-    ['Design quote for three concepts.', 'general', { selectedUseCaseId: 'general' }],
-    ['Write a birthday toast.', ['general']],
-    ['Review my hiking packing list.', ['general']],
-    ['बाथरूम retile करना है।', 'renovation-quote', { language: 'hi-IN' }],
-    ['वेबसाइट का scope देखो।', 'client-brief', { language: 'hi-IN' }],
-    ['Invoice में 24 boxes हैं, मगर delivery में 20 counted.', 'supplier-delivery', { language: 'hi-IN' }],
-    ['ಸರಬರಾಜು ನಲ್ಲಿ 20 boxes received.', 'supplier-delivery', { language: 'kn-IN' }],
-    ['ಪಾಠದ lesson objective fractions compare ಮಾಡಿ.', 'lesson-learning-gap', { language: 'kn-IN' }],
+test('new reviews use the same checks across professions and preserve the source language', async () => {
+  const { workflows } = await (await fetch(`${base}/workflows`)).json();
+  assert.deepEqual(workflows.map(({ id }) => id), ['general']);
+  const accounts = [
+    ['The contractor will review the renovation quote.', 'en-IN'],
+    ['The freelancer will share the design.', 'en-IN'],
+    ['The developer will deploy the software.', 'en-IN'],
+    ['The officer will record the interview.', 'en-IN'],
+    ['Invoice में 24 boxes हैं.', 'hi-IN'],
+    ['ಸರಬರಾಜು ನಲ್ಲಿ 20 boxes received.', 'kn-IN'],
   ];
-  for (const [input, expected, fields] of fixtures) {
-    const review = await post({ input, ...fields });
-    assert.deepEqual(review.workflowId || review.options, expected, input);
-    if (Array.isArray(expected)) assert.equal(review.question.match(/\?/g).length, 1);
+  let expected;
+  for (const [account, language] of accounts) {
+    for (const selectedUseCaseId of [undefined, 'auto', 'general']) {
+      const input = `${account}\nOwner: TBD\nDeadline: Friday`;
+      const review = await post({ input, language, selectedUseCaseId, references: [reference('other', 'Deadline: Monday')] });
+      assert.equal(review.workflowId, 'general');
+      assert.equal(review.outcome, 'review-ready');
+      assert.equal(review.language, language);
+      assert.equal(review.input, input);
+      assert.equal(review.options, undefined);
+      assert.equal(review.mismatch, undefined);
+      assert.deepEqual(review.findings.map(({ status }) => status), ['missing', 'conflicting']);
+      expected ??= review.findings;
+      assert.deepEqual(review.findings, expected);
+    }
   }
+});
+
+test('shared review saves answers, reopens changed evidence and retains the original transcript', async () => {
+  const originalTranscript = 'We still need to confirm who will approve it.';
+  const first = await post({ input: originalTranscript, originalTranscript, demo: true });
+  const [finding] = first.findings;
+  assert.equal(finding.status, 'ambiguous');
+  assert.equal(finding.evidence[0].quote, originalTranscript);
+  assert.equal(first.transcriptDemo, true);
+  const request = { ...next(first), input: 'Jordan will approve.', followUpTo: finding.id };
+  const answered = await post(request);
+  assert.deepEqual(answered.findings, []);
+  assert.deepEqual((await post(request)).decisions, answered.decisions);
+  assert.equal((await reopen(answered)).answers[finding.id], request.input);
+  const corrected = await post({ ...next(answered), sourceCorrection: 'We still need to confirm when it will be approved.' });
+  assert.equal(corrected.originalTranscript, originalTranscript);
+  assert.equal(corrected.decisions[0].state, 'needs-reconfirmation');
+  assert.equal(corrected.findings[0].evidence[0].quote, corrected.input);
+  assert.equal(corrected.findings[0].evidence[0].sourceRevision, 2);
+  assert.equal((await post({ references: [reference('standard', 'Send by Friday')] })).outcome, 'more-input-needed');
+  assert.equal((await post({ references: [reference('other', 'Outcome: Share the update')] })).outcome, 'review-ready');
+  const checked = await post({ input: 'Deadline: Friday', references: [reference('standard', 'Deadline: Monday\nOwner: Reviewer')] });
+  assert.deepEqual(checked.findings.map(({ status }) => status), ['conflicting', 'missing']);
+  assert.deepEqual(checked.findings[1].evidence.map(({ sourceId }) => sourceId), ['reference:standard']);
+});
+
+test('saved reviews awaiting a routing choice can continue under their original IDs', async () => {
+  const id = randomUUID();
+  const input = 'Please check the scope.';
+  getDb().prepare('INSERT INTO missing_reviews (id, state) VALUES (?, ?)').run(id, JSON.stringify({
+    input, outcome: 'clarification-needed', question: 'Which workflow?', options: ['client-brief', 'renovation-scope'],
+  }));
+  const saved = await reopen({ reviewId: id });
+  const continued = await post(next(saved));
+  assert.equal(continued.reviewId, id);
+  assert.equal(continued.input, input);
+  assert.equal(continued.workflowId, 'general');
+  assert.equal(continued.outcome, 'review-ready');
 });
 
 test('quote links to a selected approved version without creating or changing a baseline', async () => {

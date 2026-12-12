@@ -1,6 +1,15 @@
 # Spot the Gap release plan
 
-**Find what’s missing before you act.** A review starts with a task or an account, shows the evidence behind a question, and ends with an editable result. This is the active plan for upgrading the BoloBrief installation. Implementation and verification dates belong in [implementation status](IMPLEMENTATION_STATUS.md).
+**Find what’s missing before you act.** A review starts with spoken or typed material and shows the evidence behind each follow-up. Implementation and verification dates belong in [implementation status](IMPLEMENTATION_STATUS.md).
+
+## Current plan for a shared review
+
+1. Route new reviews directly to one gap check. Evaluate missing details, ambiguous statements, conflicting claims and evidence across the supplied notes and optional references.
+2. Update the homepage, navigation, intake, samples and results to use the same language for everyone. Keep transcript corrections, source excerpts and saved answers in the shared workflow.
+3. Keep saved review URLs, existing project and approval IDs, and stakeholder links working. Limit specialist presentation to previously saved results and retain explicit API contracts for compatibility.
+4. Verify equivalent inputs with varied terminology, multilingual intake, evidence and follow-ups, saved records, and desktop and mobile flows. Record hosted, offline and browser checks in implementation status.
+
+## Previous release plan
 
 ## Starting point
 

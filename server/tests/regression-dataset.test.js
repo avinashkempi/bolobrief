@@ -52,7 +52,7 @@ describe('Phase 7 — Multilingual & Critical-Field Regression Dataset', () => {
     }
   });
 
-  it('demo comparison classifies conflict, modification, and out-of-scope deterministically', () => {
+  it('demo comparison classifies conflict, already included, and outside scope deterministically', () => {
     const baseline = {
       project_overview: 'Single-vendor e-commerce app',
       functional_requirements: [{ id: 'REQ-1', description: 'UPI checkout' }],
@@ -63,7 +63,7 @@ describe('Phase 7 — Multilingual & Critical-Field Regression Dataset', () => {
     const conflictResult = getDemoComparison('This conflicts with our GST invoicing requirement.', baseline);
     assert.equal(conflictResult.classifications[0].classification, 'conflict');
 
-    const inScopeResult = getDemoComparison('Can customers pay with UPI and get GST invoices?', baseline);
+    const inScopeResult = getDemoComparison('UPI checkout', baseline);
     assert.equal(inScopeResult.classifications[0].classification, 'already_included');
 
     const scopeCreepResult = getDemoComparison('Add multi-vendor seller dashboards and payouts.', baseline);

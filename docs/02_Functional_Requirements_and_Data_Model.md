@@ -1,21 +1,14 @@
 # Spot the Gap requirements and review data
 
-This specification describes the target upgrade. Consult [architecture](ARCHITECTURE.md) for today’s endpoints and [implementation status](IMPLEMENTATION_STATUS.md) for evidence of completed work.
+See [architecture](ARCHITECTURE.md) for endpoints and [implementation status](IMPLEMENTATION_STATUS.md) for observed checks.
 
-## Five ways to start
+## Shared gap review
 
-**Start a review** is the primary action and opens a blank composer with editable voice transcription and typed entry. The app can suggest a specialist or offer general review. Place the four specialist shortcuts under **Explore use cases**, after recent reviews and projects.
+**Start a review** opens a voice and text composer with an editable transcript and optional supporting material or an outcome or standard. New reviews use the same checks across roles and settings. The review identifies consequential omissions, ambiguity, conflicts and gaps in evidence using the material supplied. Findings include exact excerpts or a named check and a concrete next question. The server validates the excerpts and stores the source revision for each. A confirmed answer applies to the selected finding, and a change to its evidence can reopen it.
 
-| Specialist shortcut | Destination |
-|---|---|
-| Prepare or check a quote | Shared workspace with the `project-quote` handler and prepare/check modes |
-| Check a delivery | Shared workspace with `supplier-delivery` |
-| Plan what to reteach | Shared workspace with `lesson-learning-gap` |
-| Compare fictional interviews | `interview-accounts` with the seeded fictional case |
+Offline review checks explicit uncertainty and repeated labels, including labels supplied as a standard. Hosted review can interpret free-form notes and generates questions in the selected language. Keep sample labels and source corrections visible. Previously saved results, approved project versions and stakeholder links retain their existing addresses and data.
 
-Keep `client-brief`, `renovation-quote` and `renovation-scope` available to saved reviews and explicit legacy calls. Distinguish a quote’s intended commercial output from a request to compare a change with an approved project scope. Resolve a bathroom checklist request to its appropriate specialist. Treat profession as context only. A developer pricing a job and a contractor counting delivered items should reach quote and delivery respectively.
-
-## Specialist contracts
+## Legacy specialist contracts
 
 Every registry entry declares a stable ID and schema version, purpose, examples, exclusions, accepted source roles, minimum inputs by mode, permitted tool names, output schema, and follow-up/stop conditions. The coordinator validates the selection and dispatches to the registered function. Typed returns are `clarification-needed`, `more-input-needed` or `review-ready` with an editable draft when applicable.
 
@@ -25,7 +18,7 @@ Every registry entry declares a stable ID and schema version, purpose, examples,
 | Delivery | Review order/invoice and receiving rows side by side. Suggest matches from speech, text or pasted lines. Confirm item, unit, count, package conversion and condition. Ask for the missing side of a comparison. | Count reconciler and report renderer. Keep confirmed shortage, excess and damage within the received count traceable to rows. Save both editable discrepancy report and supplier message. |
 | Lesson | Require an objective plus anonymised observed work. Cite the observation for each tentative interpretation. If two misconceptions explain it, ask a discriminating question. A supported objective can yield no gap. | Source lookup and editable lesson output. Provide an activity and check-for-understanding question, preserve teacher edits, and keep conclusions limited to the lesson evidence. |
 | Interviews | Load the fixture by case ID. Show each speaker, interview reference, original wording, interview timestamp and separately claimed event time/day, including uncertain precision. Ask what event each mention describes. | Case-scoped excerpt lookup, link proposal, explicit reviewer decision, append-only history and comparison view. Label every case view and output fictional. The system leaves credibility, guilt and disputed links to human review. |
-| General | Use the supplied account with optional references. Ask for the desired outcome or standard when it changes the review. Offer a specialist route as new evidence clarifies the intent. | Source lookup and checklist. Show what is clear, what appears missing or inconsistent in the supplied material, limits and the next question. Carry sources and answers forward. |
+| General | Use the supplied account with optional references. Ask for the desired outcome or standard when it changes the review. Use the same method for every new review. | Source lookup and checklist. Show what is clear, what appears missing or inconsistent in the supplied material, limits and the next question. Carry sources and answers forward. |
 
 ### Quote calculations and readiness
 

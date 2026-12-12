@@ -1,8 +1,19 @@
 # Spot the Gap — implementation status
 
-**Updated 2026-12-12.** Spot the Gap serves five homepage actions through the existing React, Express, SQLite and speech-service stack.
+**Updated 2026-12-12.** Spot the Gap uses one review for new voice or text input, with optional supporting material and an outcome or standard.
 
-## Homepage and bug audit — 2026-12-12
+## Shared gap review — 2026-12-12
+
+- **Changed areas** The homepage, Quick Jump, intake, project wording and multilingual samples use shared terminology. The Express coordinator sends new reviews directly to the shared check. Hosted analysis validates source excerpts, and offline review checks explicit uncertainty and repeated field labels across notes and references.
+- **Compatibility** Saved specialist results can still be reopened and edited. Their stored text and original links were preserved, along with project IDs, approved scope versions and stakeholder links. Earlier reviews awaiting a task choice can continue under the original review ID. Explicit legacy API requests still use their respective handlers.
+- **Verified** The Express suite passed **45/45** and the client suite passed **6/6**. The Vite production build and `git diff --check` passed. Express exercised equivalent findings across six inputs with varied terminology and languages, source correction, evidence revisions, retries, follow-ups and saved records. SQLite sample seeding preserved demo labels.
+- **Browser checks** Chrome at 390 px and 1440 px in both themes verified single-entry intake, attributed conflicts, answer focus, save and reopen, typed fallback when the microphone was unavailable, and an editable Hindi–English sample transcript. The walkthrough also reopened saved specialist records, approved scope history and a stakeholder link.
+- **Live checks** `npm run test:live -- groq` and `npm run test:live -- gemini` both passed with the synthetic deadline conflict. Both providers cited the two source passages. The hosted tests used `openai/gpt-oss-120b` and `gemini-flash-latest` respectively.
+- **Remaining checks** Offline rules use English cues for prose and compare repeated field labels literally. Accuracy on a broader set of free-form multilingual accounts, live speech and a physical microphone remain unmeasured.
+
+The [shared review plan](01_Phase_by_Phase_Roadmap.md#current-plan-for-a-shared-review) records the implementation sequence.
+
+## Previous homepage and bug audit — 2026-12-12
 
 The homepage opens with **Start a review** above recent reviews and projects. Four compact specialist shortcuts sit under **Explore use cases**. The generic action opens the existing blank voice or text composer. Quick Jump also offers that action.
 

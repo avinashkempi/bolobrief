@@ -33,31 +33,26 @@ async function post(body, status = 200) {
 }
 const continuation = ({ reviewId, revision }) => ({ reviewId, revision });
 
-test('explicit and Auto use existing Client Brief and bathroom quote adapters', async () => {
+test('explicit calls use existing project brief and bathroom review adapters', async () => {
   const pairs = [
     ['client-brief', 'Check a client brief for a clinic booking portal. Reception handles bookings.'],
     ['renovation-quote', 'Retile both bathrooms. Owner buys the tiles. Labour is ₹65,000.'],
   ];
   for (const [workflowId, input] of pairs) {
     const explicit = await post({ input, selectedUseCaseId: workflowId });
-    const auto = await post({ input, selectedUseCaseId: 'auto' });
     assert.equal(explicit.outcome, 'review-ready');
     assert.equal(explicit.selection, 'explicit');
-    assert.equal(auto.selection, 'auto');
-    assert.equal(auto.workflowId, workflowId);
-    assert.deepEqual(auto.findings, explicit.findings);
-    assert.ok(auto.findings.length);
-    for (const finding of auto.findings) {
+    assert.ok(explicit.findings.length);
+    for (const finding of explicit.findings) {
       assert.ok(finding.checklist || finding.evidence.length);
-      for (const { sourceId, quote } of finding.evidence) assert.ok(auto.sources.find((source) => source.sourceId === sourceId).text.includes(quote));
+      for (const { sourceId, quote } of finding.evidence) assert.ok(explicit.sources.find((source) => source.sourceId === sourceId).text.includes(quote));
     }
   }
   const missing = await post({ selectedUseCaseId: 'renovation-quote', references: [reference('quote', 'Tile labour only')] });
   assert.equal(missing.outcome, 'more-input-needed');
   const selected = await post({ input: 'Audit the software portal.', selectedUseCaseId: 'renovation-quote' });
   assert.equal(selected.workflowId, 'renovation-quote');
-  assert.equal(selected.mismatch.suggestedUseCaseId, 'client-brief');
-  const comparison = await post({ input: 'Add another page to the portal.', references: [reference('approved-scope', 'One booking page is included.')] });
+  const comparison = await post({ selectedUseCaseId: 'client-brief', input: 'Add another page to the portal.', references: [reference('approved-scope', 'One booking page is included.')] });
   assert.ok(comparison.details.comparison);
   assert.equal(comparison.demo, true);
   let bath = await post({ input: 'Retile both bathrooms.', selectedUseCaseId: 'renovation-quote' });
@@ -75,29 +70,14 @@ test('explicit and Auto use existing Client Brief and bathroom quote adapters', 
   assert.match(bath.draft, /Five days with weekday access/);
 });
 
-test('Auto asks one routing question, understands mixed language and offers general review', async () => {
-  const ambiguous = await post({ input: 'Can you check the scope before I send it?' });
-  assert.equal(ambiguous.outcome, 'clarification-needed');
-  assert.deepEqual(ambiguous.options, ['client-brief', 'renovation-scope']);
-  assert.equal(ambiguous.question.match(/\?/g).length, 1);
-  const mixed = await post({ input: 'Invoice में 24 boxes हैं, मगर मैंने delivery में 20 counted.', language: 'hi-IN' });
-  assert.equal(mixed.workflowId, 'supplier-delivery');
-  assert.equal(mixed.outcome, 'more-input-needed');
-  const outside = await post({ input: 'Review my hiking packing list.' });
-  assert.deepEqual(outside.options, ['general']);
-  assert.match(outside.limits, /cannot verify external facts/i);
-  const general = await post({ ...continuation(outside), selectedUseCaseId: 'general' });
-  assert.equal(general.outcome, 'review-ready');
-  assert.equal(general.reviewId, outside.reviewId);
-});
-
 test('renovation scope checks distinct gaps, saves short answers and supports retries and reopening', async () => {
   const complete = await post({
+    selectedUseCaseId: 'renovation-scope',
     input: 'Kitchen renovation. Floor is 20 m². Owner supplies paint and materials. Labour includes preparation and cleanup. Plumbing is excluded. Owner approves and pays for additional work.',
   });
   assert.equal(complete.workflowId, 'renovation-scope');
   assert.deepEqual(complete.findings, []);
-  const request = { input: 'Check the kitchen renovation. Paint the walls.', requestId: randomUUID() };
+  const request = { selectedUseCaseId: 'renovation-scope', input: 'Check the kitchen renovation. Paint the walls.', requestId: randomUUID() };
   const [first, retry] = await Promise.all([post(request), post(request)]);
   assert.equal(first.reviewId, retry.reviewId);
   assert.equal(first.revision, retry.revision);
@@ -105,7 +85,7 @@ test('renovation scope checks distinct gaps, saves short answers and supports re
   assert.ok(first.findings.some(({ id, status }) => id === 'measurements' && status === 'missing'));
   assert.equal((await post({ ...continuation(first), references: [reference('quote', 'Paint walls')] })).workflowId, 'renovation-scope');
 
-  const bath = await post({ input: 'Retile the bathroom. Owner buys tiles.' });
+  const bath = await post({ selectedUseCaseId: 'renovation-quote', input: 'Retile the bathroom. Owner buys tiles.' });
   const turn = { ...continuation(bath), input: 'five days', followUpTo: 'schedule', requestId: randomUUID() };
   const followUp = await post(turn);
   assert.equal(followUp.workflowId, bath.workflowId);
@@ -126,7 +106,7 @@ test('delivery requires confirmation and checks matching counts, damage and unit
     reference('order', 'Matte tile | 24 | boxes\nPrimer | 2 | tins'),
     reference('received', 'Matte tile | 20 | boxes | 2\nPrimer | 2 | cartons | 0'),
   ];
-  const initial = await post({ input: 'Supplier delivery counts', references });
+  const initial = await post({ selectedUseCaseId: 'supplier-delivery', input: 'Supplier delivery counts', references });
   assert.equal(initial.outcome, 'more-input-needed');
   const checked = await post({ ...continuation(initial), confirmed: true });
   const [difference] = checked.details.discrepancies;
@@ -135,16 +115,16 @@ test('delivery requires confirmation and checks matching counts, damage and unit
   assert.equal(difference.evidence.length, 2);
   assert.ok(checked.findings.some(({ item, status }) => item === 'Primer' && status === 'ambiguous'));
   assert.match(checked.draft, /received 20 boxes, including 2 damaged/);
-  const complete = await post({ references: [reference('order', 'Tile | 24 | boxes'), reference('received', 'Tile | 24 | boxes | 0')], confirmed: true });
+  const complete = await post({ selectedUseCaseId: 'supplier-delivery', references: [reference('order', 'Tile | 24 | boxes'), reference('received', 'Tile | 24 | boxes | 0')], confirmed: true });
   assert.deepEqual(complete.findings, []);
   assert.deepEqual(complete.details.discrepancies, []);
-  const unclear = await post({ references: [reference('order', 'Tile | 24 | boxes'), reference('received', 'Tile | 20 | boxes | 30')], confirmed: true });
+  const unclear = await post({ selectedUseCaseId: 'supplier-delivery', references: [reference('order', 'Tile | 24 | boxes'), reference('received', 'Tile | 20 | boxes | 30')], confirmed: true });
   assert.deepEqual(unclear.details.discrepancies, []);
   assert.ok(unclear.findings.some(({ status }) => status === 'unverified'));
 });
 
 test('lesson requests missing material and grounds tentative next steps', async () => {
-  const initial = await post({ references: [reference('objective', 'Compare fractions with unlike denominators.')] });
+  const initial = await post({ selectedUseCaseId: 'lesson-learning-gap', references: [reference('objective', 'Compare fractions with unlike denominators.')] });
   assert.equal(initial.outcome, 'more-input-needed');
   const result = await post({ ...continuation(initial), input: 'Compared 1/3 and 1/5 by choosing the larger denominator.' });
   assert.equal(result.workflowId, 'lesson-learning-gap');
@@ -154,15 +134,20 @@ test('lesson requests missing material and grounds tentative next steps', async 
   assert.ok(result.details.followUpQuestion);
 });
 
-test('model router and specialists validate output and leave a saved review available after failure', async (t) => {
-  let mode = 'route-failure';
+test('hosted review and existing handlers validate evidence and retain a saved revision after failure', async (t) => {
+  let mode = 'general-good';
   const model = createServer((req, res) => {
     res.setHeader('Content-Type', 'application/json');
     assert.equal(req.url, `/models/${config.gemini.model}:generateContent`);
     req.resume();
     req.once('end', () => {
       const content = {
-        'route-failure': JSON.stringify({ kind: 'route', workflowId: 'unknown' }),
+        'general-good': JSON.stringify({ findings: [{ id: 'date', status: 'ambiguous', item: 'Date',
+          checked: 'Only a weekday was supplied.', nextAction: 'Which Tuesday do you mean?',
+          evidence: [{ sourceId: 'input', quote: 'before Tuesday' }] }] }),
+        'general-bad': JSON.stringify({ findings: [{ id: 'date', status: 'ambiguous', item: 'Date',
+          checked: 'A date was supplied.', nextAction: 'Which day?',
+          evidence: [{ sourceId: 'input', quote: 'Invented date' }] }] }),
         'brief-good': JSON.stringify({
           project_name: 'Booking portal',
           features: [{ name: 'Booking', description: 'Reception takes bookings', source_quote: 'Reception takes bookings.' }],
@@ -184,18 +169,27 @@ test('model router and specialists validate output and leave a saved review avai
   config.demoMode = 'off';
   config.gemini.url = `http://127.0.0.1:${model.address().port}`;
   await refreshServiceStatus(true);
-  const decision = await post({ input: 'Please check this before Tuesday.' });
-  assert.ok(decision.options.includes('project-quote'));
+  const general = await post({ input: 'Please check this before Tuesday.' });
+  assert.equal(general.workflowId, 'general');
+  assert.equal(general.execution.mode, 'hosted');
+  assert.equal(general.findings[0].evidence[0].quote, 'before Tuesday');
+  const answer = { ...continuation(general), input: 'Tuesday the 15th', followUpTo: 'date', requestId: randomUUID() };
+  mode = 'general-bad';
+  assert.equal((await post(answer, 502)).code, 'LLM_ERROR');
+  const { review: intact } = await (await fetch(`${base}/reviews/${general.reviewId}`)).json();
+  assert.equal(intact.revision, general.revision);
+  mode = 'general-good';
+  assert.deepEqual((await post(answer)).findings, []);
 
   mode = 'brief-good';
-  const completedBrief = await post({ input: 'Client brief: Reception takes bookings.' });
+  const completedBrief = await post({ selectedUseCaseId: 'client-brief', input: 'Client brief: Reception takes bookings.' });
   assert.equal(completedBrief.demo, false);
   assert.deepEqual(completedBrief.findings, []);
   assert.match(completedBrief.draft, /Requirements stated in the brief\s+- Reception takes bookings\./);
 
   const refs = [reference('objective', 'Compare fractions'), reference('observations', 'Explained that 1/3 is greater than 1/5.')];
   mode = 'lesson-good';
-  const lesson = await post({ references: refs });
+  const lesson = await post({ selectedUseCaseId: 'lesson-learning-gap', references: refs });
   assert.deepEqual(lesson.findings, []);
   mode = 'lesson-bad';
   const followUp = { ...continuation(lesson), input: 'They could explain it twice.', requestId: randomUUID() };

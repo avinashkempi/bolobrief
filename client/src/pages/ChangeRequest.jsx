@@ -117,10 +117,10 @@ export default function ChangeRequest() {
           SCOPE CREEP EVALUATION
         </p>
         <h1 className="page-title mt-1">
-          New Client Request
+          New request
         </h1>
         <p className="text-sm text-ink-muted mt-1">
-          Speak or paste the client&apos;s new ask. Spot the Gap will compare it against your locked v{approvedScope?.version || 1} baseline.
+          Speak or paste the new request. Spot the Gap will compare it against your locked v{approvedScope?.version || 1} baseline.
         </p>
       </div>
 
@@ -144,7 +144,7 @@ export default function ChangeRequest() {
               duration={duration}
               onStart={startRecording}
               onStop={stopRecording}
-              idleLabel="Record the client’s new request"
+              idleLabel="Record the new request"
             />
             {isRecording && <WaveformDisplay audioLevel={audioLevel} isRecording />}
           </div>
