@@ -55,11 +55,11 @@ The first release needs the current React, Express, SQLite, Zod and Node runtime
 
 ## Redesign within the current theme
 
-Use the homepage heading **What would you like to prepare or check?** and the description **Speak or type what you know. Add a document if you have one. We’ll show what needs clarification and what to do next.** The five action titles and copy are specified in the [workflow requirements](02_Functional_Requirements_and_Data_Model.md). Keep Projects and Recent reviews reachable from home and the sidebar. The unsure entry opens a blank composer with “Tell us what happened and what you’re trying to check.” as its placeholder.
+Use **Find what’s missing** as the homepage heading and **Start a review** as the primary action. The button opens the blank Auto composer with “Tell us what happened and what you’re trying to check.” as its placeholder. Keep Recent reviews and Projects reachable from the homepage and sidebar. Put the four specialist shortcuts below them under **Explore use cases**.
 
 | Surface | Concrete change |
 |---|---|
-| Home and navigation | In `Dashboard.jsx`, feature five ordered task rows with a short description and a start action. Make “Compare interview accounts” open the seeded fictional case. Show recent reviews with their stage and a resume action. Update AppShell, Sidebar, command palette, browser title, demo surfaces, previews and exports to Spot the Gap. Preserve old deep links and stored theme preference. |
+| Home and navigation | Make the generic route the first action and list the specialist shortcuts as compact rows. The interview shortcut opens the seeded fictional case. Use a common saved review list for shared and legacy bathroom reviews. Keep original routes and the stored theme preference. |
 | Intake | Adapt `FindMissing.jsx`, `useVoiceIntake` and the transcript editor. Keep voice/text controls, editable transcript, optional pasted references, and labelled sample input visible. Confirm critical values, show the active task and routing reason, and request a comparison reference only when necessary. |
 | Review | Use a findings list with an evidence/detail pane on desktop. On mobile expand the source and answer in the selected row. Show the issue, checked material, exact excerpt or calculation, significance, open question and next action. Announce saves and revision conflicts, and preserve input on retry. |
 | Result | Quote uses editable lines and print/copy preview. Delivery uses matched order/received rows and editable report/message. Lesson pairs each observation with the activity and check. Interview shows speaker-labelled excerpts, two time fields, link controls and history. General shows what is clear, unresolved and worth asking next. |
@@ -82,3 +82,13 @@ Run `npm test` from each of `server/` and `client/`, then `npm run build` from `
 2. For the compatibility run, use a disposable copy of a legacy project with multiple approved versions and a stakeholder link.
 3. Review the quote wording, fictional interview script and anonymised lesson examples as acceptance fixtures. The implementation team can start with the scenarios above.
 4. Run the migration rehearsal, browser walkthroughs and provider checks before moving the new version onto the existing database. Publish the rebrand once the acceptance results are recorded.
+
+
+## Follow-up plan for reliability, usability and answer accuracy
+
+| Priority | Work | Acceptance check |
+|---|---|---|
+| 1 | Make the bug backlog reproducible. Replay saved reviews, project and scope links, interrupted submissions, provider failures and microphone permission changes. Record the input, expected result and mode for each finding. | A regression check reproduces each confirmed defect before the fix and passes afterward. Run the full Express, React and browser checks on disposable data. |
+| 2 | Build a reviewed set of representative answers across all workflows. Cover English, Hindi, Kannada and code-mixed speech and text. Include ambiguous input, disputed claims, absent references, uncommon currencies and units, quote precision and noisy audio. | Compare runs by workflow, language and provider. Track routing agreement, unsupported claims, missed critical fields, exact amount/date/count agreement and unnecessary follow-up questions. Use a separate set to check changes after tuning. |
+| 3 | Use the evaluation results to improve answers. Show the source excerpt at the point of a finding, ask one question when a missing fact would change the answer, and require confirmation of ambiguous values before they enter calculations. Keep verified quantities and totals deterministic. | No wrong totals, invented excerpts or silent changes to approved scope in the acceptance set. A reviewer can trace each critical answer to a source or an explicit confirmation. |
+| 4 | Watch first-time users on a phone and desktop. Test the generic start, specialist discovery and resuming saved work. Run physical-microphone and provider checks independently from demo walkthroughs. | Track first-click success, time to start, and completion without guidance. Verify typed recovery after mic denial, editable transcripts, and labelled samples. Use observed task usage before presenting any shortcuts as the most used. |

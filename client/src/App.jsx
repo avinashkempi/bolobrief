@@ -9,6 +9,7 @@ import ChangeRequest from './pages/ChangeRequest.jsx'
 import Settings from './pages/Settings.jsx'
 import { NewRenovationReview, RenovationReview } from './pages/RenovationReview.jsx'
 import ReviewPage from './pages/ReviewPage.jsx'
+import { ButtonLink } from './components/common/Button.jsx'
 
 export default function App() {
   return (
@@ -25,6 +26,13 @@ export default function App() {
         <Route path="/projects/:id/changes/new" element={<ChangeRequest />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/review/:token" element={<ReviewPage />} />
+        <Route path="*" element={
+          <section className="space-y-4">
+            <h1 className="page-title">Page unavailable</h1>
+            <p className="text-ink-muted">Check the address or return to the homepage.</p>
+            <ButtonLink to="/">Go to homepage</ButtonLink>
+          </section>
+        } />
       </Routes>
     </AppShell>
   )

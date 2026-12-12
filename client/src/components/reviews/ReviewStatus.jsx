@@ -14,7 +14,7 @@ export function ReviewStatus({ outcome, sample }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
       <Badge color={outcomes[outcome]?.color} dot>{reviewOutcomeLabel(outcome)}</Badge>
-      {sample && <Badge color="amber">Sample</Badge>}
+      {Boolean(sample) && <Badge color="amber">Sample</Badge>}
     </span>
   )
 }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Search, AudioWaveform, LayoutGrid, SlidersHorizontal, ArrowRight, CornerDownLeft } from 'lucide-react'
 import { listProjects } from '../../api/projects.js'
+import { startReviewLabel } from '../../utils/reviewTasks.js'
 
 export function CommandPalette({ open, onClose }) {
   const dialogRef = useRef(null)
@@ -56,6 +57,13 @@ export function CommandPalette({ open, onClose }) {
   }, [])
 
   const baseActions = [
+    {
+      id: 'new-review',
+      label: startReviewLabel,
+      meta: 'VOICE OR TEXT',
+      icon: AudioWaveform,
+      to: '/find-missing',
+    },
     {
       id: 'new-brief',
       label: 'Review a client brief',
@@ -143,9 +151,9 @@ export function CommandPalette({ open, onClose }) {
             setActiveIndex(0)
           }}
           onKeyDown={handleKeyDown}
-          placeholder="Jump to project, start voice brief, or open settings..."
+          placeholder="Search actions and projects"
           className="flex-1 bg-transparent text-sm text-ink-primary placeholder:text-ink-muted focus:outline-none"
-          autofocus
+          aria-label="Search actions and projects"
         />
         <kbd className="font-mono text-[10px] uppercase tracking-wider px-1.5 py-0.5 bg-surface border border-subtle rounded-sm text-ink-muted">
           ESC

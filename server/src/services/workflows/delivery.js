@@ -1,4 +1,5 @@
 import { finding } from './review-contract.js';
+import { deliveryRow } from './specialist-inputs.js';
 
 function readRows(source, received) {
   return source.text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).map((quote) => {
@@ -7,7 +8,8 @@ function readRows(source, received) {
     const damage = /^\d{1,12}$/.test(damaged) ? Number(damaged) : null;
     return {
       item, count, unit, damage, evidence: { sourceId: source.sourceId, quote },
-      valid: Boolean(item && unit && count !== null && !extra.length &&
+      valid: Boolean(deliveryRow.shape.item.safeParse(item).success && unit &&
+        deliveryRow.shape.orderUnit.safeParse(unit).success && count !== null && !extra.length &&
         (received ? !damaged || (damage !== null && damage <= count) : !damaged)),
     };
   });
@@ -42,7 +44,7 @@ export function reviewDelivery({ references, confirmed, input, followUps, typedI
 
   for (const [index, row] of [...orderedRows, ...receivedRows].entries()) {
     if (!row.valid) findings.push(finding(`row-${index}`, 'unverified', 'Unclear delivery line',
-      'The supplied row could not be interpreted as a quantity and unit.', 'Check the item, whole-number count, unit and damaged count.', [row.evidence]));
+      'The supplied row could not be interpreted as a quantity and unit.', 'Use a short item name and unit. Check the whole-number count and damaged count.', [row.evidence]));
   }
   for (const [index, itemKey] of [...keys].entries()) {
     const expected = orderedRows.filter((row) => row.valid && key(row) === itemKey);

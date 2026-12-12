@@ -2,6 +2,27 @@
 
 **Updated 2026-12-12.** Spot the Gap serves five homepage actions through the existing React, Express, SQLite and speech-service stack.
 
+## Homepage and bug audit — 2026-12-12
+
+The homepage opens with **Start a review** above recent reviews and projects. Four compact specialist shortcuts sit under **Explore use cases**. The generic action opens the existing blank voice or text composer. Quick Jump also offers that action.
+
+### Bug backlog
+
+| Status | Issue | Fix and acceptance check |
+|---|---|---|
+| Verified | Dictated decimal quote quantities could be misread and excess rate precision could be truncated. | Express now reads 1.5 hours at ₹2,000 as ₹3,000 and leaves an unsupported five-decimal rate for confirmation. Previously saved quote snapshots retain their stored values, so a quote affected by the old parser needs review. |
+| Verified | A valid 30-row delivery could return HTTP 500. Long pasted item names or units could also fail validation after calculation. | Express reconciled 30 rows with 60 findings and reopened the result. Oversized pasted fields become findings the user can correct. |
+| Verified | A newer bathroom review could appear below older shared reviews and was absent from the full saved review list. | Both lists use the same records and sort by last update. Chrome reopened the original bathroom review and found it in both lists. |
+| Verified | Review rows could show a stray `0` beside the status badge. | The sample label treats SQLite’s numeric flag as a boolean. Chrome checked the labels for ordinary reviews. |
+| Verified | In an unfinished saved quote, changing only the quote mode left the update button disabled. | Chrome switched from checking an existing quote to preparing one and rendered the subtotal from the retained notes. |
+| Verified | Failed project deletion produced no user-facing feedback. Unmatched addresses rendered a blank workspace. | Chrome simulated a failed delete, displayed the error and kept the project visible. An unmatched link displayed a recovery action that returned home. |
+| Open | Answer accuracy outside the current acceptance fixtures is unmeasured, including live speech in noisy and code-mixed conditions. | Build a reviewed evaluation set across workflows, compare live providers and demo results independently, then improve the results with the most costly errors first. |
+| Open | First-time task discovery and the relative popularity of workflows are unmeasured. | Observe users finding the primary action and the specialist shortcuts on phones and desktops. Measure actual use before presenting a ranked popularity list. |
+
+The baseline passed **42/42** server tests and **6/6** client tests. The two new Express regressions failed before the fixes. Afterward `npm --prefix server test` passed **44/44**, `npm --prefix client test` passed **6/6**, and `npm --prefix client run build` passed. The Chrome walkthrough used disposable SQLite data, demo mode and simulated microphone scenarios. It exercised the five entry points at 390 px and 1440 px in both themes, and checked saved project, scope and stakeholder links.
+
+The [follow-up plan](01_Phase_by_Phase_Roadmap.md#follow-up-plan-for-reliability-usability-and-answer-accuracy) tracks additional reliability checks, the answer evaluation set and first-time usability research.
+
 ### UI hierarchy and state visibility
 
 - The React home groups tasks, recent reviews, and client projects on distinct surfaces. Shared typography, status badges, buttons, and fields use the existing paper and obsidian theme tokens.

@@ -14,31 +14,37 @@ export const quoteOutput = z.object({
 
 const currency = { '₹': 'INR', '$': 'USD', '€': 'EUR', '£': 'GBP' };
 const numberWords = { one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9', ten: '10' };
-const amountText = '(₹|\\$|€|£|INR\\s*|USD\\s*|EUR\\s*|GBP\\s*|CAD\\s*|AUD\\s*|JPY\\s*)([\\d,]+(?:\\.\\d{1,4})?)';
-const amountPattern = new RegExp(amountText, 'i');
+const numericText = '[\\d,]+(?:\\.\\d+)?';
+const amountPattern = new RegExp(`(₹|\\$|€|£|INR\\s*|USD\\s*|EUR\\s*|GBP\\s*|CAD\\s*|AUD\\s*|JPY\\s*)(${numericText})`, 'gi');
+const unitPattern = new RegExp(`(?<![\\w.,])([−-]?${numericText}|\\b(?:one|two|three|four|five|six|seven|eight|nine|ten))\\s+(?:maintenance\\s+)?(visits?|hours?|units?|concepts?|sessions?)\\b`, 'i');
 const recheck = ['deliverables', 'responsibilities', 'exclusions', 'schedule', 'payment', 'taxes', 'acceptance'];
 const labels = { client: 'Client or project', deliverables: 'Deliverables', responsibilities: 'Responsibilities and inclusions',
   exclusions: 'Exclusions', schedule: 'Schedule', payment: 'Payment terms', taxes: 'Taxes and fees', acceptance: 'Acceptance' };
 const priceFindingId = (line) => `price-${createHash('sha256').update(line.id).digest('hex').slice(0, 16)}`;
 const sentence = (text) => text.split(/\n|(?<=[.!?])\s+/u).map((part) => part.trim()).filter(Boolean);
+
+function parseDecimal(value) {
+  const grouping = /^(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})*,\d{3})(?:\.\d+)?$/;
+  if (!grouping.test(value)) return null;
+  const normalized = value.replaceAll(',', '');
+  return decimal.safeParse(normalized).success ? normalized : null;
+}
+
 function pricingLines(sources) {
   return sources.flatMap((source) => sentence(source.text).flatMap((text) => {
-    const amount = text.match(amountPattern);
+    const [amount, extraAmount] = text.matchAll(amountPattern);
     if (!amount) return [];
-    const occurrences = [...text.matchAll(new RegExp(amountText, 'gi'))];
-    const grouping = /^\d+(?:\.\d+)?$|^\d{1,3}(?:,\d{3})+(?:\.\d+)?$|^\d{1,2}(?:,\d{2})*,\d{3}(?:\.\d+)?$/;
-    if (!grouping.test(amount[2])) return [];
-    const rate = amount[2].replaceAll(',', '');
-    if (!decimal.safeParse(rate).success) return [];
+    const rate = parseDecimal(amount[2]);
+    if (rate === null) return [];
     const hourly = /(?:per\s+(?:consulting\s+)?hour|\/\s*(?:hour|hr)|hourly)/i.test(text);
     const recurring = text.match(/(?:per\s+|\/\s*)(week|month|quarter|year)\b|\b(weekly|monthly|quarterly|yearly|annually)\b/i);
-    const unit = text.match(/\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:maintenance\s+)?(visits?|hours?|units?|concepts?|sessions?)\b/i);
+    const unit = text.match(unitPattern);
     const basis = hourly ? 'hourly' : recurring ? 'recurring' : unit && /\b(?:each|per)\b/i.test(text) ? 'unit' : 'fixed';
-    const count = unit && (numberWords[unit[1].toLowerCase()] || unit[1]);
+    const count = unit && parseDecimal(numberWords[unit[1].toLowerCase()] || unit[1]);
     const quantity = basis === 'unit' || (basis === 'hourly' && /^hour/i.test(unit?.[2] || '')) ? count : null;
     const period = recurring ? (recurring[1] || { weekly: 'week', monthly: 'month', quarterly: 'quarter', yearly: 'year', annually: 'year' }[recurring[2].toLowerCase()]).toLowerCase() : '';
     if (/\b(?:tax|gst|deposit|advance|balance|paid|budget|estimate|quoted|or|from|up to|subtotal|total|saving|discount)\b/i.test(text) ||
-      occurrences.length !== 1 || (!hourly && !recurring && /\b(?:each|per)\b/i.test(text) && !unit) ||
+      extraAmount || (!hourly && !recurring && /\b(?:each|per)\b/i.test(text) && !unit) ||
       /(?:[−-]\s*)$/.test(text.slice(0, amount.index))) return [];
     return [{
       description: text.slice(0, 400), currency: currency[amount[1]] || amount[1].trim().toUpperCase(),

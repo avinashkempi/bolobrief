@@ -4,13 +4,14 @@ This specification describes the target upgrade. Consult [architecture](ARCHITEC
 
 ## Five ways to start
 
-| Homepage action | Homepage copy | Proposed destination |
-|---|---|---|
-| Prepare or check a quote | Turn a client conversation or draft into an itemised quote. See what’s included and what still needs agreement. | Shared workspace, new `project-quote` handler with prepare/check modes |
-| Check a delivery | Compare what was ordered with what arrived. Flag shortages or damage and draft a message to the supplier. | Shared workspace, existing `supplier-delivery` |
-| Plan what to reteach | Share a lesson goal and anonymised observations. Get a suggested activity and a question to check understanding. | Shared workspace, existing `lesson-learning-gap` |
-| Compare interview accounts | Review what each person said, where details differ, and what needs clarification. | New `interview-accounts` handler with a seeded fictional case |
-| I’m not sure where to start | Describe the situation. The app suggests a workflow or starts a general review. | Blank Auto intake, with a `general` choice |
+**Start a review** is the primary action and opens a blank composer with editable voice transcription and typed entry. The app can suggest a specialist or offer general review. Place the four specialist shortcuts under **Explore use cases**, after recent reviews and projects.
+
+| Specialist shortcut | Destination |
+|---|---|
+| Prepare or check a quote | Shared workspace with the `project-quote` handler and prepare/check modes |
+| Check a delivery | Shared workspace with `supplier-delivery` |
+| Plan what to reteach | Shared workspace with `lesson-learning-gap` |
+| Compare fictional interviews | `interview-accounts` with the seeded fictional case |
 
 Keep `client-brief`, `renovation-quote` and `renovation-scope` available to saved reviews and explicit legacy calls. Distinguish a quote’s intended commercial output from a request to compare a change with an approved project scope. Resolve a bathroom checklist request to its appropriate specialist. Treat profession as context only. A developer pricing a job and a contractor counting delivered items should reach quote and delivery respectively.
 

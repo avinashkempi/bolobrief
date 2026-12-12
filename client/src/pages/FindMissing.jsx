@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, ChevronDown, Plus } from 'lucide-react'
-import { getFictionalCase, getMissingReview, listMissingReviews, listMissingWorkflows, runMissingReview } from '../api/workflows.js'
+import { getFictionalCase, getMissingReview, listMissingWorkflows, runMissingReview } from '../api/workflows.js'
 import { Badge } from '../components/common/Badge.jsx'
-import { ReviewStatus, reviewOutcomeLabel } from '../components/reviews/ReviewStatus.jsx'
+import { SavedReviews } from '../components/reviews/SavedReviews.jsx'
+import { reviewOutcomeLabel } from '../components/reviews/ReviewStatus.jsx'
 import { Button } from '../components/common/Button.jsx'
 import { LanguageSelector } from '../components/common/LanguageSelector.jsx'
 import { VoiceCapture } from '../components/voice/VoiceCapture.jsx'
@@ -230,8 +231,10 @@ function ReviewWorkspace({ initialReview, workflows, initialWorkflow, savedRevie
   const savedReferences = references.filter(({ text }) => text.trim()).map((reference) => ({ ...reference, text: reference.text.trim() }))
   const referencesChanged = JSON.stringify(savedReferences) !== JSON.stringify(review?.references || [])
   const selectedAnswer = review?.findings?.find(({ id }) => id === answer)
+  const savedQuoteMode = review?.typedInputs?.mode || 'prepare'
+  const changeQuoteMode = selection === 'project-quote' && !review?.output && quoteMode !== savedQuoteMode
   const canSubmit = review
-    ? Boolean(input.trim() || referencesChanged || confirmed !== review.confirmed || selection !== (review.workflowId || 'auto') || language !== review.language)
+    ? Boolean(input.trim() || referencesChanged || confirmed !== review.confirmed || selection !== (review.workflowId || 'auto') || language !== review.language || changeQuoteMode)
     : Boolean(input.trim() || savedReferences.length)
 
   async function save(update) {
@@ -259,6 +262,7 @@ function ReviewWorkspace({ initialReview, workflows, initialWorkflow, savedRevie
       setInput('')
       setSource(null)
       setLanguage(saved.language)
+      if (saved.workflowId === 'project-quote') setQuoteMode(saved.output?.mode || saved.typedInputs?.mode || 'prepare')
       setNotice(update.draft !== undefined ? 'Draft saved.' : update.edits ? 'Output edits saved.' : 'Review saved.')
       if (!review) navigate(path(saved.reviewId), { replace: true })
     }
@@ -274,7 +278,7 @@ function ReviewWorkspace({ initialReview, workflows, initialWorkflow, savedRevie
       ...(input.trim() ? correcting ? { sourceCorrection: input } : { input, ...(selectedAnswer && !switched ? { followUpTo: answer } : {}) } : {}),
       ...(referencesChanged ? { references: savedReferences } : {}),
       ...(confirmed !== Boolean(review?.confirmed) || (referencesChanged && confirmed) ? { confirmed } : {}),
-      ...(selectedUseCaseId === 'project-quote' && (!review?.workflowId || switched || quoteMode !== review?.output?.mode && !review?.output)
+      ...(selectedUseCaseId === 'project-quote' && (!review?.workflowId || switched || changeQuoteMode)
         ? { quote: { mode: savedReferences.some(({ type }) => type === 'quote') ? 'check' : quoteMode } } : {}),
       language: source?.language || language,
       ...(source ? { originalTranscript: source.text, demo: Boolean(source.demo) } : {}),
@@ -403,7 +407,6 @@ export default function FindMissing() {
   const [query] = useSearchParams()
   const { hash } = useLocation()
   const [catalog, setCatalog] = useState(null)
-  const [saved, setSaved] = useState(null)
   const [result, setResult] = useState(null)
 
   useEffect(() => {
@@ -415,15 +418,8 @@ export default function FindMissing() {
   useEffect(() => {
     let active = true
     if (id) getMissingReview(id).then((response) => { if (active) setResult({ ...response, id }) })
-    else listMissingReviews().then((response) => { if (active) setSaved(response) })
     return () => { active = false }
   }, [id])
-
-  useEffect(() => {
-    if (!id && saved?.data && hash === '#saved-reviews') {
-      document.getElementById('saved-reviews')?.scrollIntoView({ block: 'start' })
-    }
-  }, [id, saved, hash])
 
   const error = catalog?.error || (id && result?.id === id && result.error)
   const workflows = catalog?.data?.workflows
@@ -437,21 +433,7 @@ export default function FindMissing() {
           <ReviewHeader savedReview={Boolean(id)} />
           {error ? <p role="alert">{message(error)}</p> : <p role="status">Loading review workspace…</p>}
         </>}
-      {!id && saved?.error && <p role="alert">{message(saved.error)}</p>}
-      {!id && saved?.data && <section id="saved-reviews" className="panel panel-muted space-y-3 p-4 sm:p-6 scroll-mt-20">
-        <h2 className="section-title">Saved reviews</h2>
-        {!saved.data.reviews.length && <p className="text-sm text-ink-muted">No shared reviews saved yet.</p>}
-        <ul className="border-y border-subtle divide-y divide-subtle">
-          {saved.data.reviews.map((item) => (
-            <li key={item.reviewId}>
-              <Link to={path(item.reviewId)} className="flex flex-wrap items-center justify-between gap-2 px-2 py-3 text-sm hover:bg-elevated">
-                <span className="wrap-anywhere font-semibold">{item.workflowId === 'interview-accounts' ? 'Fictional interview review' : item.input?.slice(0, 90) || workflowTitle(workflows || [], item.workflowId) || 'Review'}</span>
-                <ReviewStatus outcome={item.outcome} sample={item.demo} />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>}
+      {!id && <SavedReviews workflows={workflows} scroll={Boolean(catalog && hash === '#saved-reviews')} />}
     </div>
   )
 }

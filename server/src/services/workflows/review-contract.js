@@ -49,7 +49,7 @@ export function finding(id, status, item, checked, nextAction, evidence = [], ch
 }
 
 export function validateFindings(findings, sources) {
-  const validated = z.array(findingSchema).max(50).parse(findings);
+  const validated = z.array(findingSchema).max(60).parse(findings);
   const byId = new Map(sources.map((source) => [source.sourceId, source]));
   if (new Set(validated.map(({ id }) => id)).size !== validated.length ||
       validated.some(({ evidence }) => evidence.some(({ sourceId, quote }) => !byId.get(sourceId)?.text.includes(quote)))) {

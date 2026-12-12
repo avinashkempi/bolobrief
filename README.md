@@ -2,15 +2,15 @@
 
 **Find what’s missing before you act.**
 
-Speak or type what you know, then review the questions and evidence before you act. Start from **Tasks** and reopen work in **Recent reviews** or **Projects**.
+Speak or type what you know, then review the questions and evidence before you act. Choose **Start a review** to speak or type an account. Reopen work in **Recent reviews** or **Projects**, or pick a shortcut under **Explore use cases**.
 
 | Start here | What you can do |
 |---|---|
+| Start a review | Describe the situation. Choose the suggested task or continue with general review against the outcome or standard you supply. |
 | Prepare or check a quote | Turn a conversation or pasted quote into an itemised draft. Edit terms and price lines, resolve open items, then preview, print or copy the quote. |
 | Check a delivery | Enter matched order and receiving rows or paste order lines. Confirm counts, units and condition, then edit the discrepancy report and supplier message. |
 | Plan what to reteach | Add a lesson objective and anonymised work observations. Review the evidence behind a tentative gap and edit the activity and check for understanding. |
-| Compare interview accounts | Compare attributed excerpts in the fictional studio case. Confirm, reject or leave the link open and reopen its decision history. |
-| I’m not sure where to start | Describe the situation. Choose the suggested task or continue with general review against the outcome or standard you supply. |
+| Compare fictional interviews | Compare attributed excerpts in the fictional studio case. Confirm, reject or leave the link open and reopen its decision history. |
 
 The **Projects** workspace includes client briefs, approved scope versions, change requests, feasibility checks, exports and stakeholder links. An explicit approval in the project workspace commits a baseline or change. Shared and dedicated bathroom reviews remain available through their original links. References enter through paste and manual fields. Voice intake keeps the editable transcript and labels sample transcripts and sample analysis.
 

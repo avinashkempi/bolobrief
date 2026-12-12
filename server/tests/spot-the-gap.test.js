@@ -91,6 +91,36 @@ test('delivery confirmation, pack conversion, open counts and saved editable doc
   assert.equal(converted.output.rows[0].undamaged, null);
 });
 
+test('quote calculations preserve decimal quantities and leave unsupported precision open', async () => {
+  const fractional = await quote('Consulting for 1.5 hours at ₹2,000 per hour.');
+  assert.equal(fractional.output.lines[0].quantity, '1.5');
+  assert.equal(fractional.output.totals[0].amountMinor, '300000');
+
+  const unsupported = await quote('Consulting at ₹2,000.12345 per hour.');
+  assert.deepEqual(unsupported.output.totals, []);
+  assert.deepEqual(unsupported.output.lines, []);
+  assert.ok(unsupported.findings.length);
+});
+
+test('delivery handles the maximum typed rows and flags oversized pasted fields', async () => {
+  const rows = Array.from({ length: 30 }, (_, index) => ({
+    id: `item-${index}`, item: `Item ${index}`, ordered: 24, received: 20,
+    damaged: null, orderUnit: 'box', receivingUnit: 'box',
+  }));
+  const typed = await post({ selectedUseCaseId: 'supplier-delivery', delivery: { rows }, confirmed: true });
+  assert.equal(typed.output.rows.length, 30);
+  assert.equal(typed.findings.length, 60);
+  assert.equal((await reopen(typed)).findings.length, 60);
+
+  const longItem = 'Extended item description '.repeat(10).trim();
+  const pasted = await post({ selectedUseCaseId: 'supplier-delivery', confirmed: true, references: [
+    reference('order', `${longItem} | 24 | box`), reference('received', `${longItem} | 20 | box | 0`),
+  ] });
+  assert.deepEqual(pasted.output.rows, []);
+  assert.equal(pasted.findings.length, 2);
+  assert.ok(pasted.findings.every(({ status }) => status === 'unverified'));
+});
+
 test('lesson evidence, editable activity and check, and continuing general review', async () => {
   const observation = '1/8 is larger than 1/6 because 8 is bigger.';
   const lesson = await post({ selectedUseCaseId: 'lesson-learning-gap', references: [reference('objective', 'Compare unit fractions'), reference('observations', observation)] });

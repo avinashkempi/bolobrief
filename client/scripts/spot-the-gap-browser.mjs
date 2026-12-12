@@ -76,7 +76,7 @@ async function field(label, input) {
 }
 async function homepage(title) {
   await go()
-  await includes('What would you like to prepare or check?')
+  await includes('Find what’s missing')
   await click('main a', title)
 }
 async function reopen(phrase) {
@@ -127,7 +127,17 @@ try {
     await js(`localStorage.setItem('bolobrief_theme', '${dark ? 'dark' : 'light'}')`)
     await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: dark ? 'dark' : 'light' }] })
     await go()
-    await includes('Choose a task')
+    await includes('Explore use cases')
+    await check(`(() => {
+      const main = document.querySelector('main')
+      const start = main.querySelector('header a')
+      const useCases = document.getElementById('task-list-title')
+      return start.textContent.trim() === 'Start a review' &&
+        start.getAttribute('href') === '/find-missing' &&
+        start.getBoundingClientRect().bottom < innerHeight &&
+        Boolean(start.compareDocumentPosition(useCases) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+        useCases.parentElement.querySelectorAll('a').length === 4
+    })()`)
     await layout()
     await screenshot(`home-${viewport}`)
     await click('main a', 'Prepare or check a quote')
@@ -200,7 +210,7 @@ try {
     await layout()
     console.log(mobile ? 'Mobile lesson' : 'Desktop lesson')
 
-    await homepage('Compare interview accounts')
+    await homepage('Compare fictional interviews')
     await includes('Fictional case · Studio lockup')
     await includes('around eight')
     await includes('just after eight')
@@ -217,7 +227,7 @@ try {
     await layout()
     console.log(mobile ? 'Mobile interviews' : 'Desktop interviews')
 
-    await homepage('I’m not sure where to start')
+    await homepage('Start a review')
     await waitFor(`document.querySelector(${JSON.stringify(main)})?.placeholder === 'Tell us what happened and what you’re trying to check.'`)
     await check(`document.querySelector(${JSON.stringify(main)}).value === ''`)
     await fill(main, 'Review a hiking packing list.')
@@ -231,7 +241,7 @@ try {
     await click('main summary', 'Review sources and answers')
     await includes('Review a hiking packing list.')
     await layout()
-    await homepage('I’m not sure where to start')
+    await homepage('Start a review')
     await waitFor(`Boolean(document.querySelector(${JSON.stringify(main)}))`)
     if (!mobile) {
       await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 })
@@ -293,7 +303,48 @@ try {
   await press('Save draft')
   await reopen('Demo review')
   await waitFor(`document.querySelector('textarea[aria-label="Editable renovation draft"]')?.value === 'Confirm tile quantities before ordering.'`)
-  console.log('Legacy bathroom sample draft saved and reopened')
+  const bathroomPath = await js('location.pathname')
+  await go()
+  await waitFor(`[...document.querySelectorAll('#recent-reviews a')].some(link => link.getAttribute('href') === ${JSON.stringify(bathroomPath)})`)
+  await check(`(() => {
+    const labels = [...document.querySelectorAll('#recent-reviews li a > div > span')]
+    return labels.some(label => label.textContent === 'Review ready') &&
+      labels.every(label => !label.textContent.endsWith('0'))
+  })()`)
+  await click('main a', 'View all saved reviews')
+  await waitFor(`[...document.querySelectorAll('#saved-reviews a')].some(link => link.getAttribute('href') === ${JSON.stringify(bathroomPath)})`)
+  console.log('Legacy bathroom sample draft saved, reopened and reachable from both review lists')
+
+  const pendingQuote = (await post('find-missing', {
+    selectedUseCaseId: 'project-quote', input: 'Installation fixed fee ₹25,000.', quote: { mode: 'check' },
+  })).review
+  await go(`find-missing/${pendingQuote.reviewId}`)
+  await includes('Paste the existing quote')
+  await check("document.querySelector('main form button[type=submit]').disabled")
+  await field('Quote task', 'prepare')
+  await press('Update review')
+  await includes('₹25,000')
+
+  await go('projects')
+  await includes('Inventory reconciliation brief')
+  await js(`(() => {
+    const originalFetch = window.fetch
+    window.confirm = () => true
+    window.fetch = (url, options) => options?.method === 'DELETE'
+      ? Promise.resolve(new Response(JSON.stringify({ error: { message: 'Could not delete this project.' } }), {
+        status: 500, headers: { 'Content-Type': 'application/json' },
+      }))
+      : originalFetch(url, options)
+  })()`)
+  await press('Delete Inventory reconciliation brief')
+  await includes('Could not delete this project.')
+  await includes('Inventory reconciliation brief')
+
+  await go('missing-page')
+  await includes('Page unavailable')
+  await click('main a', 'Go to homepage')
+  await includes('Find what’s missing')
+  console.log('Saved quote mode change, project deletion error and unknown-route recovery')
 
   assert.deepEqual(exceptions, [])
 } finally {
